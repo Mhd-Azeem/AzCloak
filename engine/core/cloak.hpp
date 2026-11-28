@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <functional>
-#include <span>
+#include <string_view>
 #include <vector>
 
 namespace az {
@@ -15,6 +15,16 @@ struct Image {
 struct Quality {
     double ssim;
     double psnr;
+    double meanDifference;
+    int maxDifference;
+    double meanChromaDifference;
+    double sharpnessOriginal;
+    double sharpnessCandidate;
+    bool alphaPreserved;
+    bool passed() const {
+        return ssim >= 0.99 && psnr >= 40 && maxDifference <= 3 &&
+               alphaPreserved && sharpnessCandidate + 0.05 >= sharpnessOriginal * 0.98;
+    }
 };
 
 enum class Mode { Light, Balanced, Strong, Maximum, Auto };
@@ -32,7 +42,13 @@ struct Result {
 };
 
 Quality compare(const Image& original, const Image& candidate);
-double featureShift(const Image& original, const Image& candidate, bool independent);
+struct Verification {
+    Quality quality;
+    int originalClass, candidateClass;
+    double scoreRms, originalMargin, candidateMargin;
+};
+Verification verify(const Image& original, const Image& candidate);
+std::string_view engineVersion();
 Result cloak(const Image& original, Mode mode,
              const std::function<bool(Progress)>& proceed = {});
 }

@@ -34,7 +34,7 @@ def measure(probe: Path, directory: Path) -> None:
     noise_pixels = bytearray(source_pixels)
     for i, delta in enumerate(deltas):
         index = i // 3 * 4 + i % 3
-        noise_pixels[index] += delta
+        noise_pixels[index] = max(0, min(255, noise_pixels[index] + delta))
     noise = Image.frombytes("RGBA", original.size, bytes(noise_pixels))
 
     def round_trip(image: Image.Image, codec: str, **settings) -> Image.Image:
@@ -57,7 +57,7 @@ def measure(probe: Path, directory: Path) -> None:
             image.resize((256, 256), Image.Resampling.LANCZOS), "JPEG", quality=80
         )),
     ]
-    print("transform,candidate,ssim,psnr_db,held_out_filter_shift")
+    print("transform,candidate,ssim,psnr_db,squeezenet_score_rms")
     for name, transform in transforms:
         reference = transform(original)
         reference_path = directory / "reference.rgba"

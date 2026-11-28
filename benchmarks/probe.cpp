@@ -16,23 +16,25 @@ az::Image read(const char* path, int width, int height) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc != 6) throw std::invalid_argument("Usage: probe cloak|compare width height input output");
+        if (argc != 6 && argc != 7) throw std::invalid_argument("Usage: probe cloak|compare width height input output");
         const int width = std::stoi(argv[2]), height = std::stoi(argv[3]);
         if (width <= 0 || height <= 0 || static_cast<long long>(width) * height > 32'000'000)
             throw std::invalid_argument("Invalid dimensions");
         auto original = read(argv[4], width, height);
         const std::string_view operation = argv[1];
         if (operation == "cloak") {
-            auto result = az::cloak(original, az::Mode::Balanced);
+            const auto mode = argc == 7 ? static_cast<az::Mode>(std::stoi(argv[6])) : az::Mode::Balanced;
+            auto result = az::cloak(original, mode);
             std::ofstream output(argv[5], std::ios::binary);
             output.write(reinterpret_cast<const char*>(result.image.rgba.data()), result.image.rgba.size());
             output.close();
             if (!output) throw std::runtime_error("Could not write output");
         } else if (operation == "compare") {
             auto candidate = read(argv[5], width, height);
-            const auto quality = az::compare(original, candidate);
+            const auto result = az::verify(original, candidate);
+            const auto& quality = result.quality;
             std::cout << quality.ssim << ',' << quality.psnr << ','
-                      << az::featureShift(original, candidate, true) << '\n';
+                      << result.scoreRms << '\n';
         } else {
             throw std::invalid_argument("Unknown operation");
         }

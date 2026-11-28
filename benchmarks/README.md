@@ -16,3 +16,11 @@ python benchmarks/roundtrip.py /tmp/azcloak-probe
 ```
 
 These are codec simulations, separate from the applications' export implementations. Screenshot testing, independent AI models, thermal behavior, battery usage, physical device compatibility, and GPU usage have no measured results in this report.
+
+## v0.2.0 neural measurements
+
+The [host table](v0.2.0-host.csv) uses Balanced mode on synthetic images, with the trained SqueezeNet graph embedded in the native test executable. On a Linux Intel Xeon Platinum 8573C, processing took 0.52–4.59 seconds across 256 × 256 through 4032 × 3024. The test process peaked at 201,184 KiB RSS, including input and output rasters and the verification workload. SSIM was at least 0.99130, PSNR at least 49.32 dB, and the maximum RGB delta was two code values. The gradient test compares native backpropagation with a numerical central difference. Timing and memory are host measurements.
+
+The [independent table](v0.2.0-independent.csv) evaluates an Apache-2.0 [MobileNetV2 checkpoint](https://huggingface.co/onnxmodelzoo/mobilenetv2-7) in offline ONNX Runtime CPU inference. On one synthetic camera-like fixture, Maximum changed the top class from 605 to 416. Light, Balanced, Strong, the v0.1.0 Maximum baseline and the shuffled-delta control kept class 605. PNG kept the Maximum change. JPEG quality 80, half-size scaling and combined scaling and JPEG did not show a Maximum top-class change against their identically transformed originals. The screenshot-like resize, brightness and sharpness simulations retained the flip on this fixture. This is a single fixture and one held-out classifier, not a measured protection rate or a result on face recognition.
+
+Run the independent experiment with the two probe executables and `benchmarks/independent.py --model PATH --probe PATH --legacy PATH`. The legacy probe was built from the v0.1.0 release sources with Maximum selected. The MobileNetV2 checksum is enforced by the test script. Neither independent-model weights nor the user's images are in the repository or app packages.

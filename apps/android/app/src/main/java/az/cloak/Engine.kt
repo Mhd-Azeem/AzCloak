@@ -7,6 +7,9 @@ internal fun interface ProcessingCallback {
 internal object Engine {
     init { System.loadLibrary("azcloak_jni") }
 
+    external fun version(): String
+    external fun verify(original: IntArray, candidate: IntArray, width: Int, height: Int): DoubleArray
+
     external fun process(
         pixels: IntArray,
         width: Int,

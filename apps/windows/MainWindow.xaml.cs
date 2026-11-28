@@ -18,6 +18,13 @@ public partial class MainWindow : Window
     private static extern int process([In, Out] byte[] rgba, int width, int height, int mode,
         Checkpoint callback, [Out] double[] metrics);
 
+    [DllImport("azcloak_native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int verify_pair(byte[] original, byte[] candidate, int width, int height,
+        [Out] double[] metrics);
+
+    [DllImport("azcloak_native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr engine_version();
+
     private readonly string historyFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AZ Cloak", "exports.txt");
@@ -26,6 +33,7 @@ public partial class MainWindow : Window
     private BitmapSource? output;
     private CancellationTokenSource? cancellation;
     private int progressValue;
+    private string iterationStatus = "Preparing model";
 
     public MainWindow()
     {
@@ -44,7 +52,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Images|*.png;*.jpg;*.jpeg;*.webp",
+            Filter = "Images|*.png;*.jpg;*.jpeg;*.webp;*.heic;*.heif",
             Multiselect = true
         };
         if (dialog.ShowDialog(this) == true) Select(dialog.FileNames);
@@ -89,7 +97,7 @@ public partial class MainWindow : Window
         timer.Tick += (_, _) =>
         {
             Progress.Value = Volatile.Read(ref progressValue);
-            Status.Text = $"Processing {current} of {paths.Length} · {clock.Elapsed.TotalSeconds:F0} s elapsed";
+            Status.Text = $"Processing {current} of {paths.Length} · {Volatile.Read(ref iterationStatus)} · SqueezeNet 1.1 · {clock.Elapsed.TotalSeconds:F0} s elapsed";
         };
         timer.Start();
         var failures = new List<string>();
@@ -140,7 +148,49 @@ public partial class MainWindow : Window
 
     private sealed record Export(BitmapSource Original, BitmapSource? Output, string? Saved, double Ssim, double Psnr);
 
-    private Export ProcessOne(string path, string folder, int mode, CancellationToken token)
+    private async void VerifyFiles(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button button || !button.IsEnabled) return;
+        var dialog = new OpenFileDialog { Title = "Select the original image", Filter = "Images|*.png;*.jpg;*.jpeg;*.webp;*.heic;*.heif" };
+        if (dialog.ShowDialog(this) != true) return;
+        string originalPath = dialog.FileName;
+        dialog.Title = "Select the processed image";
+        dialog.FileName = "";
+        if (dialog.ShowDialog(this) != true) return;
+        string candidatePath = dialog.FileName;
+        button.IsEnabled = false;
+        VerificationStatus.Text = "Comparing full-resolution images locally…";
+        try
+        {
+            VerificationStatus.Text = await Task.Run(() => VerifyFiles(originalPath, candidatePath));
+        }
+        catch (Exception error) { VerificationStatus.Text = error.Message; }
+        finally { button.IsEnabled = true; }
+    }
+
+    private static string VerifyFiles(string originalPath, string candidatePath)
+    {
+        var a = DecodeFullResolution(originalPath);
+        var b = DecodeFullResolution(candidatePath);
+        string dimensions = $"Original {a.Width} × {a.Height} · Processed {b.Width} × {b.Height}";
+        if (a.Width != b.Width || a.Height != b.Height)
+            return dimensions + "\nVisual verification failed: dimensions differ. AI comparison skipped.";
+        var fields = new double[13];
+        int result = verify_pair(a.Bytes, b.Bytes, a.Width, a.Height, fields);
+        if (result != 0) throw new InvalidOperationException(result == -2
+            ? "Insufficient memory. Select smaller images." : "Image verification failed.");
+        string quality = fields[8] == 1 ? "Visual quality verified" : "Visual quality failed";
+        string changes = fields[3] > 0 ? "Pixel changes detected" : "RGB pixels match";
+        string alpha = fields[7] == 1 ? "preserved" : "changed";
+        return dimensions + $"\n{quality} · {changes}\nSSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" +
+            $"\nMean/max RGB difference {fields[2]:F3}/{fields[3]:F0} · Chroma difference {fields[4]:F3}" +
+            $"\nEdges {fields[5]:F3} → {fields[6]:F3} · alpha {alpha}" +
+            $"\nSqueezeNet 1.1 class {fields[9]:F0} → {fields[10]:F0} · Score RMS {fields[11]:F4}" +
+            $" · Margin change {fields[12]:+0.0000;-0.0000;0}" +
+            $"\nThis model is used for optimization. Independent protection was not tested. Engine {Marshal.PtrToStringAnsi(engine_version())}.";
+    }
+
+    private static (int Width, int Height, byte[] Bytes) DecodeFullResolution(string path)
     {
         using var file = File.OpenRead(path);
         var decoder = BitmapDecoder.Create(file, BitmapCreateOptions.PreservePixelFormat,
@@ -153,11 +203,19 @@ public partial class MainWindow : Window
         var bytes = new byte[width * height * 4];
         input.CopyPixels(bytes, width * 4, 0);
         SwapRedAndBlue(bytes);
+        return (width, height, bytes);
+    }
+
+    private Export ProcessOne(string path, string folder, int mode, CancellationToken token)
+    {
+        var decoded = DecodeFullResolution(path);
+        var (width, height, bytes) = (decoded.Width, decoded.Height, decoded.Bytes);
         var before = PreviewBitmap(bytes, width, height);
         var metrics = new double[3];
         int result = process(bytes, width, height, mode, (iteration, limit) =>
         {
             Volatile.Write(ref progressValue, 100 * iteration / limit);
+            Volatile.Write(ref iterationStatus, iteration == 0 ? "Evaluating source" : $"Iteration {iteration}/{limit}");
             return token.IsCancellationRequested ? 0 : 1;
         }, metrics);
         if (result == -2) throw new OutOfMemoryException("Select a smaller image.");

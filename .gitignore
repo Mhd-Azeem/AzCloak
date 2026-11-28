@@ -7,3 +7,5 @@
 **/obj/
 **/local.properties
 /core
+
+**/__pycache__/

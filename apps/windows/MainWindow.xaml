@@ -48,6 +48,13 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
+      <TabItem Header="Verify Protection">
+        <StackPanel Margin="14">
+          <Button Content="Select original and processed files" Click="VerifyFiles" HorizontalAlignment="Left"/>
+          <TextBlock x:Name="VerificationStatus" TextWrapping="Wrap" Foreground="#F5F7F5"
+                     Text="Compare two images locally. Independent protection is unverified."/>
+        </StackPanel>
+      </TabItem>
       <TabItem Header="History">
         <DockPanel Margin="14">
           <Button Click="ClearHistory" DockPanel.Dock="Top" HorizontalAlignment="Left"

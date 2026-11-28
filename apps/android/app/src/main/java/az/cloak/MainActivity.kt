@@ -56,7 +56,16 @@ class MainActivity : ComponentActivity() {
                 ) { uri -> uri?.let(model::load) }
                 var page by remember { mutableIntStateOf(0) }
                 var originalFraction by remember(model.output) { mutableFloatStateOf(0.5f) }
-                val labels = listOf("Home", "History", "Settings")
+                val labels = listOf("Home", "History", "Settings", "Verify")
+                val pickOriginal = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let { uri -> model.setVerificationImage(uri, true) }
+                }
+                val pickCandidate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let { uri -> model.setVerificationImage(uri, false) }
+                }
+                val sourceDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let(model::load)
+                }
                 Scaffold(bottomBar = {
                     NavigationBar {
                         labels.forEachIndexed { i, label ->
@@ -74,6 +83,9 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !model.busy, onClick = {
                                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 }) { Text("Select image") }
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    sourceDocument.launch(arrayOf("image/*"))
+                                }) { Text("Open original file") }
                                 val original = model.original
                                 val candidate = model.output
                                 if (original != null) {
@@ -111,7 +123,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (model.processing) {
                                     LinearProgressIndicator(progress = { model.progress })
-                                    Text("Elapsed · ${model.elapsed} s")
+                                    Text("${model.stage} · SqueezeNet 1.1 · 1 model · ${model.elapsed} s")
                                     OutlinedButton(onClick = model::cancel) { Text("Cancel") }
                                 }
                                 if (model.output != null) {
@@ -135,6 +147,19 @@ class MainActivity : ComponentActivity() {
                                     Text(if (model.lightTheme) "Use dark theme" else "Use light theme")
                                 }
                                 OutlinedButton(onClick = model::clearHistory) { Text("Clear history") }
+                            }
+                            3 -> {
+                                Text("Verify Protection", style = MaterialTheme.typography.titleLarge)
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    pickOriginal.launch(arrayOf("image/*"))
+                                }) { Text("Select original") }
+                                Text(model.verificationOriginalSize)
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    pickCandidate.launch(arrayOf("image/*"))
+                                }) { Text("Select processed image") }
+                                Text(model.verificationCandidateSize)
+                                Button(enabled = !model.busy, onClick = model::verifyPair) { Text("Verify locally") }
+                                Text(model.verificationReport)
                             }
                         }
                         if (model.status.isNotBlank()) Text(model.status)
@@ -167,19 +192,74 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var mode by mutableIntStateOf(1)
     var lightTheme by mutableStateOf(false)
+    var stage by mutableStateOf("")
+        private set
+    private var verificationOriginal: Bitmap? = null
+    private var verificationCandidate: Bitmap? = null
+    private var verificationOriginalName by mutableStateOf("")
+    private var verificationCandidateName by mutableStateOf("")
+    val verificationOriginalSize get() = verificationOriginalName
+    val verificationCandidateSize get() = verificationCandidateName
+    var verificationReport by mutableStateOf("Independent AI protection testing is unavailable in this view.")
+        private set
     private val cancelled = AtomicBoolean()
     private val power = app.getSystemService(PowerManager::class.java)
 
-    fun load(uri: Uri) = run("Opening image…") {
-        val image = withContext(Dispatchers.IO) {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->
-                require(info.size.width.toLong() * info.size.height <= 12_000_000) {
-                    "Images up to 12 megapixels are supported on Android"
-                }
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+    private suspend fun decode(uri: Uri) = withContext(Dispatchers.IO) {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->
+            require(info.size.width.toLong() * info.size.height <= 13_000_000) {
+                "Full-resolution image exceeds 13 megapixels. Choose a smaller source image."
             }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
         }
+    }
+
+    fun setVerificationImage(uri: Uri, isOriginal: Boolean) = run("Opening verification image…") {
+        val image = decode(uri)
+        val dimensions = "${image.width} × ${image.height}"
+        if (isOriginal) {
+            verificationOriginal = image
+            verificationOriginalName = dimensions
+        } else {
+            verificationCandidate = image
+            verificationCandidateName = dimensions
+        }
+        verificationReport = ""
+        status = ""
+    }
+
+    fun verifyPair() = run("Verifying image pair locally…") {
+        val a = verificationOriginal ?: original ?: error("Select an original image.")
+        val b = verificationCandidate ?: output ?: error("Select a processed image.")
+        verificationOriginalName = "${a.width} × ${a.height}"
+        verificationCandidateName = "${b.width} × ${b.height}"
+        verificationReport = if (a.width != b.width || a.height != b.height) {
+            "Visual verification failed: dimensions differ. AI comparison skipped."
+        } else withContext(Dispatchers.Default) {
+            val fields = Engine.verify(pixels(a), pixels(b), a.width, a.height)
+            val quality = if (fields[8] == 1.0) "Visual quality verified" else "Visual quality failed"
+            val pixelStatus = if (fields[3] > 0) "Pixel changes detected" else "RGB pixels match"
+            val modelStatus = if (fields[9] != fields[10]) "SqueezeNet class changed"
+                              else "SqueezeNet class unchanged"
+            String.format(Locale.ROOT,
+                "%s · %s\nSSIM %.5f · PSNR %.2f dB\nMean/max RGB difference %.3f / %.0f" +
+                    "\nChroma difference %.3f · edges %.3f → %.3f · alpha %s" +
+                    "\n%s · class %.0f → %.0f · score RMS %.4f · margin change %+.4f" +
+                    "\nThis model is used for optimization. Independent protection was not tested. Engine %s.",
+                quality, pixelStatus, fields[0], fields[1], fields[2], fields[3], fields[4],
+                fields[5], fields[6], if (fields[7] == 1.0) "preserved" else "changed",
+                modelStatus, fields[9], fields[10], fields[11], fields[12], Engine.version())
+        }
+        status = ""
+    }
+
+    private fun pixels(image: Bitmap): IntArray = IntArray(image.width * image.height).also {
+        image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
+    }
+
+    fun load(uri: Uri) = run("Opening full-resolution image…") {
+        val image = decode(uri)
         original = image
         output = null
         saved = null
@@ -191,6 +271,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
         val requested = mode
         run("Optimizing experimental image features…") {
             processing = true
+            stage = "Preparing image and model"
             cancelled.set(false)
             progress = 0f
             elapsed = 0
@@ -205,8 +286,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             }
             try {
                 val (bitmap, metrics) = withContext(Dispatchers.Default) {
-                    val pixels = IntArray(image.width * image.height)
-                    image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+                    val pixels = pixels(image)
                     val actual = if (requested == 4 && (power?.isPowerSaveMode == true ||
                             Runtime.getRuntime().maxMemory() < 256L * 1024 * 1024)) 0 else requested
                     var lastIteration = -1
@@ -216,7 +296,10 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                         }
                         if (lastIteration != iteration) {
                             lastIteration = iteration
-                            viewModelScope.launch { progress = iteration.toFloat() / limit }
+                            viewModelScope.launch {
+                                progress = iteration.toFloat() / limit
+                                stage = if (iteration == 0) "Evaluating source" else "Iteration $iteration / $limit"
+                            }
                         }
                         !cancelled.get()
                     }
@@ -228,7 +311,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 output = bitmap
                 status = when {
                     bitmap == null && metrics[3] != 0.0 -> "Cancelled before a candidate passed verification."
-                    bitmap == null -> "No candidate passed verification."
+                    bitmap == null -> "No candidate improved the model objective within the visual limits."
                     else -> String.format(Locale.ROOT, "%sSSIM %.5f · PSNR %.2f dB",
                         if (metrics[3] != 0.0) "Cancelled · best candidate retained · " else "",
                         metrics[0], metrics[1])
