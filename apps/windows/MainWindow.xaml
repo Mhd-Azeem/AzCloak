@@ -64,6 +64,14 @@
           <ListBox x:Name="History"/>
         </DockPanel>
       </TabItem>
+      <TabItem Header="Models">
+        <StackPanel Margin="16">
+          <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap"
+                     Text="Bundled CPU checkpoints: SqueezeNet 1.1-7 and 1.0-12. Both use ImageNet classification, are listed as Apache-2.0, and occupy about 4.95 MB each."/>
+          <TextBlock Margin="0,10,0,0" Foreground="#F5F7F5" TextWrapping="Wrap"
+                     Text="Strong and Maximum use both models. The verifier measures the same checkpoints. CLIP research results are available in the project benchmarks."/>
+        </StackPanel>
+      </TabItem>
       <TabItem Header="Settings">
         <StackPanel Margin="14">
           <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap"

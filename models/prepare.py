@@ -10,17 +10,22 @@ URL = "https://huggingface.co/onnxmodelzoo/squeezenet1.1-7/resolve/main/squeezen
 SHA256 = "1eeff551a67ae8d565ca33b572fc4b66e3ef357b0eb2863bb9ff47a918cc4088"
 
 
-def prepare(destination: Path, checkpoint: Path | None) -> None:
+ALT_URL = "https://huggingface.co/onnxmodelzoo/squeezenet1.0-12/resolve/0e6cddd4291d78516c22543bc5a347d5916154a0/squeezenet1.0-12.onnx"
+ALT_SHA256 = "dec81a8684617770b3cf13fadc1d92565d1d453d23935fc6388b792d99c992bd"
+
+
+def prepare(destination: Path, checkpoint: Path | None, alternate: bool = False) -> None:
+    url, digest = (ALT_URL, ALT_SHA256) if alternate else (URL, SHA256)
     if checkpoint is None:
-        with urllib.request.urlopen(URL, timeout=90) as response:
-            data = response.read(5_000_000)
+        with urllib.request.urlopen(url, timeout=90) as response:
+            data = response.read(5_100_000)
     else:
         data = checkpoint.read_bytes()
-    if hashlib.sha256(data).hexdigest() != SHA256:
+    if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("SqueezeNet checkpoint SHA-256 mismatch")
     model = onnx.load_model_from_string(data)
     tensors = {t.name: onnx.numpy_helper.to_array(t) for t in model.graph.initializer}
-    outputs = {"data": 0}
+    outputs = {model.graph.input[0].name: 0}
     weights = []
     layers = []
     for node in model.graph.node:
@@ -28,7 +33,7 @@ def prepare(destination: Path, checkpoint: Path | None) -> None:
         if op in ("Dropout",):
             outputs[node.output[0]] = outputs[node.input[0]]
             continue
-        if op in ("AveragePool", "Reshape"):
+        if op in ("AveragePool", "GlobalAveragePool", "Reshape", "Softmax"):
             continue
         attrs = {a.name: onnx.helper.get_attribute_value(a) for a in node.attribute}
         args = [outputs[node.input[0]], 0, 0, 0, 1, 0, 0]
@@ -61,5 +66,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--alternate-checkpoint", type=Path)
     options = parser.parse_args()
     prepare(options.destination, options.checkpoint)
+    prepare(options.destination.with_name("squeeze_alternate.inc"), options.alternate_checkpoint, True)

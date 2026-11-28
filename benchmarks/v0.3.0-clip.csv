@@ -1,0 +1,127 @@
+fixture,transform,candidate,original_top_prompt,processed_top_prompt,correct_prompt_logit_change,image_embedding_cosine
+a drawing of a camera,identity,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,identity,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.245163,0.97864181
+a drawing of a camera,identity,light,a drawing of a camera,a drawing of a camera,-0.231913,0.98062122
+a drawing of a camera,identity,balanced,a drawing of a camera,a drawing of a camera,-0.196360,0.98659259
+a drawing of a camera,identity,strong,a drawing of a camera,a drawing of a camera,0.098118,0.98986518
+a drawing of a camera,identity,maximum,a drawing of a camera,a drawing of a camera,0.442350,0.98093355
+a drawing of a camera,identity,shuffled_deltas,a drawing of a camera,a drawing of a camera,-0.436651,0.97894681
+a drawing of a camera,png,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,png,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.245163,0.97864181
+a drawing of a camera,png,light,a drawing of a camera,a drawing of a camera,-0.231913,0.98062122
+a drawing of a camera,png,balanced,a drawing of a camera,a drawing of a camera,-0.196360,0.98659259
+a drawing of a camera,png,strong,a drawing of a camera,a drawing of a camera,0.098118,0.98986518
+a drawing of a camera,png,maximum,a drawing of a camera,a drawing of a camera,0.442350,0.98093355
+a drawing of a camera,png,shuffled_deltas,a drawing of a camera,a drawing of a camera,-0.436651,0.97894681
+a drawing of a camera,jpeg80,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000012
+a drawing of a camera,jpeg80,v0.2_maximum,a drawing of a camera,a drawing of a camera,0.101261,0.98448503
+a drawing of a camera,jpeg80,light,a drawing of a camera,a drawing of a camera,0.199577,0.98510504
+a drawing of a camera,jpeg80,balanced,a drawing of a camera,a drawing of a camera,-0.019539,0.97493744
+a drawing of a camera,jpeg80,strong,a drawing of a camera,a drawing of a camera,-0.032276,0.98030156
+a drawing of a camera,jpeg80,maximum,a drawing of a camera,a drawing of a camera,0.241901,0.98545814
+a drawing of a camera,jpeg80,shuffled_deltas,a drawing of a camera,a drawing of a camera,0.309080,0.98235458
+a drawing of a camera,half_size,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,half_size,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.877546,0.98059487
+a drawing of a camera,half_size,light,a drawing of a camera,a drawing of a camera,-0.239527,0.99040681
+a drawing of a camera,half_size,balanced,a drawing of a camera,a drawing of a camera,-0.694128,0.97786319
+a drawing of a camera,half_size,strong,a drawing of a camera,a drawing of a camera,-0.438976,0.98942691
+a drawing of a camera,half_size,maximum,a drawing of a camera,a drawing of a camera,-0.429552,0.98893368
+a drawing of a camera,half_size,shuffled_deltas,a drawing of a camera,a drawing of a camera,-0.178656,0.99011976
+a drawing of a camera,screenshot_simulation,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,screenshot_simulation,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.138788,0.97892404
+a drawing of a camera,screenshot_simulation,light,a drawing of a camera,a drawing of a camera,0.053814,0.98529643
+a drawing of a camera,screenshot_simulation,balanced,a drawing of a camera,a drawing of a camera,-0.091227,0.98234826
+a drawing of a camera,screenshot_simulation,strong,a drawing of a camera,a drawing of a camera,-0.053200,0.98574191
+a drawing of a camera,screenshot_simulation,maximum,a drawing of a camera,a drawing of a camera,0.053255,0.98606461
+a drawing of a camera,screenshot_simulation,shuffled_deltas,a drawing of a camera,a drawing of a camera,0.201775,0.98645842
+a drawing of a camera,social_simulation,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,social_simulation,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.088200,0.98571658
+a drawing of a camera,social_simulation,light,a drawing of a camera,a drawing of a camera,-0.080578,0.98855788
+a drawing of a camera,social_simulation,balanced,a drawing of a camera,a drawing of a camera,0.275026,0.98551893
+a drawing of a camera,social_simulation,strong,a drawing of a camera,a drawing of a camera,0.334352,0.98400438
+a drawing of a camera,social_simulation,maximum,a drawing of a camera,a drawing of a camera,0.208023,0.98983282
+a drawing of a camera,social_simulation,shuffled_deltas,a drawing of a camera,a drawing of a camera,0.627470,0.98758173
+a drawing of a camera,brightness,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,brightness,v0.2_maximum,a drawing of a camera,a drawing of a camera,0.486397,0.98281813
+a drawing of a camera,brightness,light,a drawing of a camera,a drawing of a camera,0.019228,0.98558474
+a drawing of a camera,brightness,balanced,a drawing of a camera,a drawing of a camera,-0.227175,0.98345530
+a drawing of a camera,brightness,strong,a drawing of a camera,a drawing of a camera,-0.965239,0.97536290
+a drawing of a camera,brightness,maximum,a drawing of a camera,a drawing of a camera,0.421801,0.98999053
+a drawing of a camera,brightness,shuffled_deltas,a drawing of a camera,a drawing of a camera,-0.311285,0.98025328
+a drawing of a camera,contrast,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,contrast,v0.2_maximum,a drawing of a camera,a drawing of a camera,-1.249607,0.96958256
+a drawing of a camera,contrast,light,a drawing of a camera,a drawing of a camera,-0.746885,0.98491096
+a drawing of a camera,contrast,balanced,a drawing of a camera,a drawing of a camera,-0.861137,0.98165041
+a drawing of a camera,contrast,strong,a drawing of a camera,a drawing of a camera,-0.934814,0.98479062
+a drawing of a camera,contrast,maximum,a drawing of a camera,a drawing of a camera,-0.387056,0.98566431
+a drawing of a camera,contrast,shuffled_deltas,a drawing of a camera,a drawing of a camera,0.019299,0.98846060
+a drawing of a camera,sharpen,original,a drawing of a camera,a drawing of a camera,0.000000,1.00000000
+a drawing of a camera,sharpen,v0.2_maximum,a drawing of a camera,a drawing of a camera,-0.618055,0.97657472
+a drawing of a camera,sharpen,light,a drawing of a camera,a drawing of a camera,-0.646641,0.97816426
+a drawing of a camera,sharpen,balanced,a drawing of a camera,a drawing of a camera,-0.423359,0.97528380
+a drawing of a camera,sharpen,strong,a drawing of a camera,a drawing of a camera,-0.204006,0.98689288
+a drawing of a camera,sharpen,maximum,a drawing of a camera,a drawing of a camera,-0.320312,0.98858851
+a drawing of a camera,sharpen,shuffled_deltas,a drawing of a camera,a drawing of a camera,-0.189373,0.98800319
+a drawing of a sailboat on water,identity,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000012
+a drawing of a sailboat on water,identity,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.286846,0.98811007
+a drawing of a sailboat on water,identity,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.088314,0.99065256
+a drawing of a sailboat on water,identity,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.071793,0.97045881
+a drawing of a sailboat on water,identity,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.077755,0.98735690
+a drawing of a sailboat on water,identity,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.386440,0.98644376
+a drawing of a sailboat on water,identity,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,0.509159,0.98869753
+a drawing of a sailboat on water,png,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000012
+a drawing of a sailboat on water,png,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.286846,0.98811007
+a drawing of a sailboat on water,png,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.088314,0.99065256
+a drawing of a sailboat on water,png,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.071793,0.97045881
+a drawing of a sailboat on water,png,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.077755,0.98735690
+a drawing of a sailboat on water,png,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.386440,0.98644376
+a drawing of a sailboat on water,png,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,0.509159,0.98869753
+a drawing of a sailboat on water,jpeg80,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000012
+a drawing of a sailboat on water,jpeg80,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.298233,0.99289489
+a drawing of a sailboat on water,jpeg80,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.494873,0.99232638
+a drawing of a sailboat on water,jpeg80,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.457012,0.97678113
+a drawing of a sailboat on water,jpeg80,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.500027,0.98548150
+a drawing of a sailboat on water,jpeg80,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.368172,0.98644960
+a drawing of a sailboat on water,jpeg80,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,0.326183,0.99193043
+a drawing of a sailboat on water,half_size,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000000
+a drawing of a sailboat on water,half_size,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.404247,0.98996758
+a drawing of a sailboat on water,half_size,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.545879,0.99033821
+a drawing of a sailboat on water,half_size,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.223946,0.98870587
+a drawing of a sailboat on water,half_size,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.695427,0.98824513
+a drawing of a sailboat on water,half_size,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.638882,0.98831558
+a drawing of a sailboat on water,half_size,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.961349,0.98991656
+a drawing of a sailboat on water,screenshot_simulation,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000000
+a drawing of a sailboat on water,screenshot_simulation,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.025482,0.98535359
+a drawing of a sailboat on water,screenshot_simulation,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.477859,0.98881191
+a drawing of a sailboat on water,screenshot_simulation,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.083084,0.97487408
+a drawing of a sailboat on water,screenshot_simulation,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.682922,0.98302054
+a drawing of a sailboat on water,screenshot_simulation,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.368370,0.98489618
+a drawing of a sailboat on water,screenshot_simulation,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.100700,0.99075156
+a drawing of a sailboat on water,social_simulation,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000000
+a drawing of a sailboat on water,social_simulation,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.255592,0.97842449
+a drawing of a sailboat on water,social_simulation,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.114697,0.98519278
+a drawing of a sailboat on water,social_simulation,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.127438,0.98196054
+a drawing of a sailboat on water,social_simulation,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.423378,0.98253167
+a drawing of a sailboat on water,social_simulation,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.414711,0.98762304
+a drawing of a sailboat on water,social_simulation,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,0.340317,0.98795217
+a drawing of a sailboat on water,brightness,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000012
+a drawing of a sailboat on water,brightness,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.785088,0.99138463
+a drawing of a sailboat on water,brightness,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.628899,0.99286306
+a drawing of a sailboat on water,brightness,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.981159,0.98279244
+a drawing of a sailboat on water,brightness,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.788197,0.98709333
+a drawing of a sailboat on water,brightness,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.686138,0.99019754
+a drawing of a sailboat on water,brightness,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.330353,0.99295563
+a drawing of a sailboat on water,contrast,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000012
+a drawing of a sailboat on water,contrast,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.398533,0.99163848
+a drawing of a sailboat on water,contrast,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.002239,0.99015528
+a drawing of a sailboat on water,contrast,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,0.393425,0.98215818
+a drawing of a sailboat on water,contrast,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,0.206528,0.98898745
+a drawing of a sailboat on water,contrast,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,0.314289,0.98925292
+a drawing of a sailboat on water,contrast,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,0.076187,0.99352974
+a drawing of a sailboat on water,sharpen,original,a drawing of a sailboat on water,a drawing of a sailboat on water,0.000000,1.00000000
+a drawing of a sailboat on water,sharpen,v0.2_maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.617882,0.98978543
+a drawing of a sailboat on water,sharpen,light,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.592522,0.99032938
+a drawing of a sailboat on water,sharpen,balanced,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.521183,0.98317587
+a drawing of a sailboat on water,sharpen,strong,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.714012,0.98966128
+a drawing of a sailboat on water,sharpen,maximum,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.405914,0.99007487
+a drawing of a sailboat on water,sharpen,shuffled_deltas,a drawing of a sailboat on water,a drawing of a sailboat on water,-0.018215,0.99243307

@@ -1,7 +1,8 @@
-AZ Cloak includes pretrained SqueezeNet 1.1 parameters from the ONNX Model Zoo.
-Checkpoint: squeezenet1.1-7.onnx
+AZ Cloak includes pretrained SqueezeNet 1.1-7 and 1.0-12 parameters from the ONNX Model Zoo.
+Checkpoint: squeezenet1.1-7.onnx and squeezenet1.0-12.onnx
 Model card and Apache-2.0 license declaration:
 https://huggingface.co/onnxmodelzoo/squeezenet1.1-7
+https://huggingface.co/onnxmodelzoo/squeezenet1.0-12
 SqueezeNet authors: Forrest N. Iandola and collaborators.
 AZ Cloak converts the parameters to a native representation and substitutes
 global spatial averaging for the fixed 13 x 13 pool at small input sizes.

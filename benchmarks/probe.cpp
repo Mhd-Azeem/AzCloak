@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
             const auto result = az::verify(original, candidate);
             const auto& quality = result.quality;
             std::cout << quality.ssim << ',' << quality.psnr << ','
-                      << result.scoreRms << '\n';
+                      << result.models[0].scoreRms << '\n';
         } else {
             throw std::invalid_argument("Unknown operation");
         }

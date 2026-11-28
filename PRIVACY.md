@@ -5,3 +5,5 @@ AZ Cloak processes user-selected photos on the device. The applications contain 
 Selected images and unsaved candidates are held in memory during use. Explicit exports are written to the Android gallery or the Windows folder you select. The applications store a local history of export names, which can be cleared in the History view. Clearing history leaves exported files in place. Android sharing passes the selected export to the receiving app you choose.
 
 The pretrained image classifier is part of the installed native engine. Its inputs, gradients and scores stay on the device. The verification view reads only the images you select.
+
+v0.3.0 packages two classification checkpoints in the native engine. Research-only MobileNetV2 and CLIP evaluation uses generated fixtures and is separate from both apps.

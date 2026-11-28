@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (model.processing) {
                                     LinearProgressIndicator(progress = { model.progress })
-                                    Text("${model.stage} · SqueezeNet 1.1 · 1 model · ${model.elapsed} s")
+                                    Text("${model.stage} · ${if (model.mode in 2..3) "2 SqueezeNet models" else "SqueezeNet 1.1"} · ${model.elapsed} s")
                                     OutlinedButton(onClick = model::cancel) { Text("Cancel") }
                                 }
                                 if (model.output != null) {
@@ -146,6 +146,9 @@ class MainActivity : ComponentActivity() {
                             }
                             1 -> Text(model.history.ifBlank { "No saved exports" })
                             2 -> {
+                                Text("Bundled models", style = MaterialTheme.typography.titleMedium)
+                                Text("SqueezeNet 1.1-7 and 1.0-12 · ImageNet classification · Apache-2.0 · around 4.95 MB each · CPU/offline")
+                                Text("Strong and Maximum use both models. The verifier measures these same checkpoints. CLIP research results are available in the project benchmarks.")
                                 OutlinedButton(onClick = { model.lightTheme = !model.lightTheme }) {
                                     Text(if (model.lightTheme) "Use dark theme" else "Use light theme")
                                 }
@@ -258,10 +261,11 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 "%s · %s\nSSIM %.5f · PSNR %.2f dB\nMean/max RGB difference %.3f / %.0f" +
                     "\nChroma difference %.3f · edges %.3f → %.3f · alpha %s" +
                     "\n%s · class %.0f → %.0f · score RMS %.4f · margin change %+.4f" +
-                    "\nThis model is used for optimization. Independent protection was not tested. Engine %s.",
+                    "\nSqueezeNet 1.0-12 class %.0f → %.0f · score RMS %.4f · margin change %+.4f" +
+                    "\nThese checkpoints may be used in optimization. Independent protection was not tested here. Engine %s.",
                 quality, pixelStatus, fields[0], fields[1], fields[2], fields[3], fields[4],
                 fields[5], fields[6], if (fields[7] == 1.0) "preserved" else "changed",
-                modelStatus, fields[9], fields[10], fields[11], fields[12], Engine.version())
+                modelStatus, fields[9], fields[10], fields[11], fields[12], fields[13], fields[14], fields[15], fields[16], Engine.version())
         }
         if (a.width == b.width && a.height == b.height) {
             verificationDifference = withContext(Dispatchers.Default) { differencePreview(a, b) }

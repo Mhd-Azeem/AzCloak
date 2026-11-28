@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Added joint optimization over two pretrained SqueezeNet checkpoints in Strong and Maximum.
+- Added bundled model information and both classifier results to Android and Windows verification.
+- Added held-out CLIP prompt-retrieval benchmarking alongside MobileNetV2 classification.
+
 ## 0.2.0
 
 - Replaced filter surrogates with a pretrained SqueezeNet 1.1 network and native input backpropagation.

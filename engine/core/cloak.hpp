@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string_view>
@@ -42,10 +43,13 @@ struct Result {
 };
 
 Quality compare(const Image& original, const Image& candidate);
-struct Verification {
-    Quality quality;
+struct ModelComparison {
     int originalClass, candidateClass;
     double scoreRms, originalMargin, candidateMargin;
+};
+struct Verification {
+    Quality quality;
+    std::array<ModelComparison, 2> models;
 };
 Verification verify(const Image& original, const Image& candidate);
 std::string_view engineVersion();

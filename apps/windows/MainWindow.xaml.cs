@@ -97,7 +97,7 @@ public partial class MainWindow : Window
         timer.Tick += (_, _) =>
         {
             Progress.Value = Volatile.Read(ref progressValue);
-            Status.Text = $"Processing {current} of {paths.Length} · {Volatile.Read(ref iterationStatus)} · SqueezeNet 1.1 · {clock.Elapsed.TotalSeconds:F0} s elapsed";
+            Status.Text = $"Processing {current} of {paths.Length} · {Volatile.Read(ref iterationStatus)} · {(mode is 2 or 3 ? "2 SqueezeNet models" : "SqueezeNet 1.1")} · {clock.Elapsed.TotalSeconds:F0} s elapsed";
         };
         timer.Start();
         var failures = new List<string>();
@@ -178,7 +178,7 @@ public partial class MainWindow : Window
         string dimensions = $"Original {a.Width} × {a.Height} · Processed {b.Width} × {b.Height}";
         if (a.Width != b.Width || a.Height != b.Height)
             return (dimensions + "\nVisual verification failed: dimensions differ. AI comparison skipped.", null);
-        var fields = new double[13];
+        var fields = new double[17];
         int result = verify_pair(a.Bytes, b.Bytes, a.Width, a.Height, fields);
         if (result != 0) throw new InvalidOperationException(result == -2
             ? "Insufficient memory. Select smaller images." : "Image verification failed.");
@@ -190,7 +190,9 @@ public partial class MainWindow : Window
             $"\nEdges {fields[5]:F3} → {fields[6]:F3} · alpha {alpha}" +
             $"\nSqueezeNet 1.1 class {fields[9]:F0} → {fields[10]:F0} · Score RMS {fields[11]:F4}" +
             $" · Margin change {fields[12]:+0.0000;-0.0000;0}" +
-            $"\nThis model is used for optimization. Independent protection was not tested. Engine {Marshal.PtrToStringAnsi(engine_version())}.";
+            $"\nSqueezeNet 1.0-12 class {fields[13]:F0} → {fields[14]:F0} · Score RMS {fields[15]:F4}" +
+            $" · Margin change {fields[16]:+0.0000;-0.0000;0}" +
+            $"\nThese checkpoints may be used in optimization. Independent protection was not tested here. Engine {Marshal.PtrToStringAnsi(engine_version())}.";
         return (report + "\nSampled maximum RGB difference · amplified ×32",
             DifferencePreview(a.Bytes, b.Bytes, a.Width, a.Height));
     }

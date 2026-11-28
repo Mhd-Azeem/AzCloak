@@ -26,3 +26,20 @@ The [independent table](v0.2.0-independent.csv) evaluates an Apache-2.0 [MobileN
 Run the independent experiment with the two probe executables and `benchmarks/independent.py --model PATH --probe PATH --legacy PATH`. The legacy probe was built from the v0.1.0 release sources with Maximum selected. The MobileNetV2 checksum is enforced by the test script. Neither independent-model weights nor the user's images are in the repository or app packages.
 
 For the current codec run, build the CMake test targets and run `python benchmarks/roundtrip.py build/engine_probe` with Pillow installed. The MobileNetV2 benchmark is restricted to the synthetic fixture and explicitly disables ONNX Runtime telemetry before creating a session. The mobile and desktop apps use their own native engine with no ONNX Runtime dependency.
+
+## v0.3.0 synthetic comparisons
+
+- [Host quality and timing](v0.3.0-host.csv) covers Balanced at six sizes, 256 × 256 through 4032 × 3024. SSIM was at least 0.9913, PSNR at least 49.32 dB, and time was 0.54–4.16 seconds. Peak RSS of the full test process was 206,180 KiB. The process also tests both gradients and Strong candidate retention.
+- [Held-out MobileNetV2](v0.3.0-mobilenet.csv) retained the v0.2 Maximum top-class change from 605 to 416 on the camera fixture, with a smaller score RMS shift in v0.3.0 (0.301 versus 0.392). JPEG quality 80, half-size resize and the screenshot simulation each eliminated the v0.3 Maximum top-class change. PNG preserved it.
+- [Held-out CLIP](v0.3.0-clip.csv) ranked the correct camera and sailboat prompts first before and after Maximum, including all simulated transforms. Without transforms, Maximum image embedding cosine was 0.98093 for the camera and 0.98644 for the sailboat; correct prompt logits increased by 0.442 and 0.386. There is no demonstrated reduction in prompt recognition in this experiment. CLIP ranks fixed text prompts and does not generate captions.
+- On the 512 × 512 CLIP fixtures, Maximum took 4.71–5.21 seconds on the Linux host versus 2.71–2.88 seconds in v0.2.0. These isolated fixture trials do not estimate handset performance.
+
+The CLIP research script requires one local MIT-listed [quantized checkpoint](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/acbc9fc) and the matching tokenizer. It verifies both SHA-256 checksums. Fetch these assets separately from the pinned revision, then run the synthetic evaluation in a network-disabled environment. The successful Linux run used:
+
+```sh
+unshare --user --map-root-user --net python benchmarks/vision_language.py \
+  --model model_quantized.onnx --tokenizer tokenizer.json \
+  --previous /path/to/v0.2.0/engine_probe --current build/engine_probe
+```
+
+The installed apps contain neither ONNX Runtime nor CLIP. VLM optimization, generated captions, in-app independent inference, facial privacy, and physical device performance remain unverified or unimplemented.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <span>
 #include <numeric>
 #include <stdexcept>
 #include <utility>
@@ -14,7 +15,12 @@ struct Layer {
     int input, other, channels, kernel, stride, pad;
     unsigned offset;
 };
+namespace primary {
 #include "squeeze_weights.inc"
+}
+namespace secondary {
+#include "squeeze_alternate.inc"
+}
 
 struct Tensor {
     int channels, side;
@@ -24,7 +30,7 @@ struct Tensor {
 };
 
 using Indices = std::vector<int>;
-Tensor evaluate(const Layer& layer, const Tensor& input, const Tensor& other, Indices& picks) {
+Tensor evaluate(const Layer& layer, const Tensor& input, const Tensor& other, Indices& picks, const float* weights) {
     switch (layer.op) {
         case Op::Relu: {
             auto result = input;
@@ -90,7 +96,8 @@ Tensor evaluate(const Layer& layer, const Tensor& input, const Tensor& other, In
 }
 
 void backprop(const Layer& layer, const Tensor& result, const Tensor& input, const Indices& picks,
-              const std::vector<float>& gradient, std::vector<float>& dx, std::vector<float>& dy) {
+              const std::vector<float>& gradient, std::vector<float>& dx, std::vector<float>& dy,
+              const float* weights) {
     switch (layer.op) {
         case Op::Relu:
             for (std::size_t i = 0; i < dx.size(); ++i)
@@ -131,7 +138,11 @@ void backprop(const Layer& layer, const Tensor& result, const Tensor& input, con
 }
 }
 
-Prediction predict(const std::vector<float>& input, int side, int target) {
+Prediction predict(const std::vector<float>& input, int side, int target,
+                   Model model, bool gradient) {
+    const auto layers = model == Model::Squeeze11 ? std::span<const Layer>{primary::layers}
+                                                  : std::span<const Layer>{secondary::layers};
+    const float* weights = model == Model::Squeeze11 ? primary::weights : secondary::weights;
     if (side < 31 || side > 224 || input.size() != static_cast<unsigned>(3 * side * side))
         throw std::invalid_argument("Invalid SqueezeNet input");
     std::vector<Tensor> tensors;
@@ -141,7 +152,7 @@ Prediction predict(const std::vector<float>& input, int side, int target) {
     std::vector<Indices> picks(std::size(layers));
     for (std::size_t i = 0; i < std::size(layers); ++i) {
         const auto& layer = layers[i];
-        tensors.push_back(evaluate(layer, tensors[layer.input], tensors[layer.other], picks[i]));
+        tensors.push_back(evaluate(layer, tensors[layer.input], tensors[layer.other], picks[i], weights));
     }
     const auto& final = tensors.back();
     const int area = final.side * final.side;
@@ -159,6 +170,7 @@ Prediction predict(const std::vector<float>& input, int side, int target) {
     for (int c = 0; c < final.channels; ++c)
         if (c != target && result.scores[c] > result.scores[challenger]) challenger = c;
     result.margin = result.scores[challenger] - result.scores[target];
+    if (!gradient) return result;
     std::vector<std::vector<float>> gradients;
     gradients.reserve(tensors.size());
     for (const auto& tensor : tensors) gradients.emplace_back(tensor.values.size());
@@ -167,7 +179,7 @@ Prediction predict(const std::vector<float>& input, int side, int target) {
     for (std::size_t i = std::size(layers); i > 0; --i) {
         const auto& layer = layers[i - 1];
         backprop(layer, tensors[i], tensors[layer.input], picks[i - 1], gradients[i],
-                 gradients[layer.input], gradients[layer.other]);
+                 gradients[layer.input], gradients[layer.other], weights);
     }
     result.gradient = std::move(gradients.front());
     return result;

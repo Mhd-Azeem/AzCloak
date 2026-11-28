@@ -76,7 +76,7 @@ float luminance(const std::uint8_t* rgba) {
 }
 }
 
-std::string_view engineVersion() { return "0.2.0"; }
+std::string_view engineVersion() { return "0.3.0"; }
 
 Quality compare(const Image& original, const Image& candidate) {
     sameSize(original, candidate);
@@ -145,15 +145,22 @@ Quality compare(const Image& original, const Image& candidate) {
 Verification verify(const Image& original, const Image& candidate) {
     sameSize(original, candidate);
     constexpr int side = 64;
-    const auto before = predict(sampleImage(original, side), side);
-    const auto after = predict(sampleImage(candidate, side), side, before.top);
-    double squared = 0;
-    for (std::size_t i = 0; i < before.scores.size(); ++i) {
-        const double difference = before.scores[i] - after.scores[i];
-        squared += difference * difference;
+    const auto originalInput = sampleImage(original, side);
+    const auto candidateInput = sampleImage(candidate, side);
+    Verification result{compare(original, candidate), {}};
+    for (std::size_t i = 0; i < result.models.size(); ++i) {
+        const auto model = static_cast<Model>(i);
+        const auto before = predict(originalInput, side, -1, model, false);
+        const auto after = predict(candidateInput, side, before.top, model, false);
+        double squared = 0;
+        for (std::size_t j = 0; j < before.scores.size(); ++j) {
+            const double difference = before.scores[j] - after.scores[j];
+            squared += difference * difference;
+        }
+        result.models[i] = {before.top, after.top, std::sqrt(squared / before.scores.size()),
+                            before.margin, after.margin};
     }
-    return {compare(original, candidate), before.top, after.top,
-            std::sqrt(squared / before.scores.size()), before.margin, after.margin};
+    return result;
 }
 
 Result cloak(const Image& original, Mode mode, const std::function<bool(Progress)>& proceed) {
@@ -168,18 +175,31 @@ Result cloak(const Image& original, Mode mode, const std::function<bool(Progress
         best.cancelled = true;
         return best;
     }
-    auto current = predict(sampleImage(original, side), side);
-    const int target = current.top;
-    const float referenceMargin = current.margin;
+    const int modelCount = (mode == Mode::Strong || mode == Mode::Maximum) ? 2 : 1;
+    const auto originalInput = sampleImage(original, side);
+    std::array<Prediction, 2> current{};
+    std::array<int, 2> targets{};
+    std::array<float, 2> referenceMargins{};
+    for (int m = 0; m < modelCount; ++m) {
+        current[m] = predict(originalInput, side, -1, static_cast<Model>(m));
+        targets[m] = current[m].top;
+        referenceMargins[m] = current[m].margin;
+    }
     int stagnant = 0;
     for (int iteration = 1; iteration <= settings.iterations; ++iteration) {
         if (proceed && !proceed({iteration, settings.iterations})) {
             best.cancelled = true;
             return best;
         }
+        std::array<double, 2> gradientScale{};
+        for (int m = 0; m < modelCount; ++m) {
+            for (const float value : current[m].gradient) gradientScale[m] += std::abs(value);
+            gradientScale[m] = std::max(gradientScale[m], 1e-12);
+        }
         bool changed = false;
         for (std::size_t i = 0; i < deltas.size(); ++i) {
-            const float g = current.gradient[i];
+            double g = 0;
+            for (int m = 0; m < modelCount; ++m) g += current[m].gradient[i] / gradientScale[m];
             const int direction = (g > 0) - (g < 0);
             const int next = std::clamp(deltas[i] + direction * settings.step,
                                         -settings.bound * 4, settings.bound * 4);
@@ -208,8 +228,16 @@ Result cloak(const Image& original, Mode mode, const std::function<bool(Progress
                 }
             }
         }
-        current = predict(sampleImage(candidate, side), side, target);
-        const double objective = current.margin - referenceMargin;
+        const auto candidateInput = sampleImage(candidate, side);
+        double objective = 0;
+        for (int m = 0; m < modelCount; ++m) {
+            if (proceed && !proceed({iteration, settings.iterations})) {
+                best.cancelled = true;
+                return best;
+            }
+            current[m] = predict(candidateInput, side, targets[m], static_cast<Model>(m));
+            objective += (current[m].margin - referenceMargins[m]) / modelCount;
+        }
         const auto quality = compare(original, candidate);
         if (quality.passed() && objective > best.objective + 1e-4) {
             best = {candidate, quality, objective, false};
