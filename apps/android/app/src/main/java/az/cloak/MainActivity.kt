@@ -24,8 +24,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -53,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.PickVisualMedia()
                 ) { uri -> uri?.let(model::load) }
                 var page by remember { mutableIntStateOf(0) }
-                var originalPreview by remember { mutableStateOf(false) }
+                var originalFraction by remember(model.output) { mutableFloatStateOf(0.5f) }
                 val labels = listOf("Home", "History", "Settings")
                 Scaffold(bottomBar = {
                     NavigationBar {
@@ -72,10 +74,22 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !model.busy, onClick = {
                                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 }) { Text("Select image") }
-                                val preview = if (originalPreview) model.original else model.output ?: model.original
-                                preview?.let {
-                                    Image(it.asImageBitmap(), if (originalPreview) "Original" else "Preview",
-                                        Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                                val original = model.original
+                                val candidate = model.output
+                                if (original != null) {
+                                    val previewSize = Modifier.fillMaxWidth().heightIn(max = 280.dp)
+                                    Box {
+                                        Image((candidate ?: original).asImageBitmap(),
+                                            if (candidate == null) "Original" else "Cloaked result", previewSize)
+                                        if (candidate != null) {
+                                            Image(original.asImageBitmap(), "Original comparison overlay",
+                                                previewSize.drawWithContent {
+                                                    clipRect(right = size.width * originalFraction) {
+                                                        this@drawWithContent.drawContent()
+                                                    }
+                                                })
+                                        }
+                                    }
                                 }
                                 var chooseMode by remember { mutableStateOf(false) }
                                 val modes = listOf("Light", "Balanced", "Strong", "Maximum", "Auto")
@@ -101,9 +115,8 @@ class MainActivity : ComponentActivity() {
                                     OutlinedButton(onClick = model::cancel) { Text("Cancel") }
                                 }
                                 if (model.output != null) {
-                                    OutlinedButton(onClick = { originalPreview = !originalPreview }) {
-                                        Text(if (originalPreview) "Show result" else "Show original")
-                                    }
+                                    Text("Result ← Compare → Original")
+                                    Slider(value = originalFraction, onValueChange = { originalFraction = it })
                                     Button(enabled = !model.busy, onClick = model::save) { Text("Save PNG") }
                                 }
                                 model.saved?.let { uri ->
@@ -194,11 +207,11 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 val (bitmap, metrics) = withContext(Dispatchers.Default) {
                     val pixels = IntArray(image.width * image.height)
                     image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-                    val actual = if (requested == 4 && (power.isPowerSaveMode ||
+                    val actual = if (requested == 4 && (power?.isPowerSaveMode == true ||
                             Runtime.getRuntime().maxMemory() < 256L * 1024 * 1024)) 0 else requested
                     var lastIteration = -1
                     val result = Engine.process(pixels, image.width, image.height, actual) { iteration, limit ->
-                        while (!cancelled.get() && power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+                        while (!cancelled.get() && (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE) {
                             Thread.sleep(250)
                         }
                         if (lastIteration != iteration) {
@@ -245,6 +258,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                     checkNotNull(resolver.openOutputStream(uri)).use {
                         check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
                     }
+                    verifyPng(uri, image)
                     values.clear()
                     values.put(MediaStore.Images.Media.IS_PENDING, 0)
                     check(resolver.update(uri, values, null, null) == 1)
@@ -257,6 +271,31 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             history = (listOf(name) + history.lineSequence().filter { it.isNotBlank() }.take(49)).joinToString("\n")
             preferences.edit().putString("history", history).apply()
             status = "Saved to gallery"
+        }
+    }
+
+    private fun verifyPng(uri: Uri, expected: Bitmap) {
+        val actual = ImageDecoder.decodeBitmap(
+            ImageDecoder.createSource(app.contentResolver, uri)
+        ) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+        }
+        try {
+            check(actual.width == expected.width && actual.height == expected.height) {
+                "PNG verification failed: dimensions changed."
+            }
+            val expectedRow = IntArray(expected.width)
+            val actualRow = IntArray(actual.width)
+            for (row in 0 until actual.height) {
+                expected.getPixels(expectedRow, 0, expected.width, 0, row, expected.width, 1)
+                actual.getPixels(actualRow, 0, actual.width, 0, row, actual.width, 1)
+                check(expectedRow.contentEquals(actualRow)) {
+                    "PNG verification failed: decoded pixels changed."
+                }
+            }
+        } finally {
+            actual.recycle()
         }
     }
 

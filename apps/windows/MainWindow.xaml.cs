@@ -171,8 +171,9 @@ public partial class MainWindow : Window
         string export = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(path)}-azcloak-{Guid.NewGuid():N}.png");
         try
         {
-            using var stream = new FileStream(export, FileMode.CreateNew);
-            encoder.Save(stream);
+            using (var stream = new FileStream(export, FileMode.CreateNew))
+                encoder.Save(stream);
+            VerifyPng(export, after);
         }
         catch
         {
@@ -180,6 +181,27 @@ public partial class MainWindow : Window
             throw;
         }
         return new Export(before, preview, Path.GetFileName(export), metrics[0], metrics[1]);
+    }
+
+    private static void VerifyPng(string path, BitmapSource expected)
+    {
+        using var file = File.OpenRead(path);
+        var decoder = new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnDemand);
+        var decoded = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        if (decoded.PixelWidth != expected.PixelWidth || decoded.PixelHeight != expected.PixelHeight)
+            throw new InvalidDataException("PNG verification failed: dimensions changed.");
+        int stride = expected.PixelWidth * 4;
+        var actualRow = new byte[stride];
+        var expectedRow = new byte[stride];
+        for (int row = 0; row < decoded.PixelHeight; row++)
+        {
+            var bounds = new Int32Rect(0, row, decoded.PixelWidth, 1);
+            expected.CopyPixels(bounds, expectedRow, stride, 0);
+            decoded.CopyPixels(bounds, actualRow, stride, 0);
+            if (!actualRow.AsSpan().SequenceEqual(expectedRow))
+                throw new InvalidDataException("PNG verification failed: decoded pixels changed.");
+        }
     }
 
     private static BitmapSource ApplyOrientation(BitmapFrame frame)

@@ -15,7 +15,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }
-        externalNativeBuild { cmake { arguments += "-DBUILD_TESTING=OFF" } }
+        externalNativeBuild { cmake { arguments += listOf("-DBUILD_TESTING=OFF", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") } }
     }
     buildFeatures { compose = true }
     externalNativeBuild {
