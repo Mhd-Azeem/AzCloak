@@ -29,6 +29,7 @@ def fixture() -> Image.Image:
 def main(args) -> None:
     if hashlib.sha256(args.model.read_bytes()).hexdigest() != MOBILE_SHA256:
         raise ValueError("Unexpected MobileNetV2 checkpoint SHA-256")
+    ort.disable_telemetry_events()
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     session = ort.InferenceSession(str(args.model), options, providers=["CPUExecutionProvider"])
@@ -41,8 +42,7 @@ def main(args) -> None:
         scaled = (np.asarray(cropped, dtype=np.float32) / 255 - mean) / sigma
         return session.run(None, {input_name: scaled.transpose(2, 0, 1)[None]})[0][0]
 
-    original = (fixture() if args.image is None else
-                ImageOps.exif_transpose(Image.open(args.image))).convert("RGBA")
+    original = fixture().convert("RGBA")
     width, height = original.size
     with tempfile.TemporaryDirectory() as folder:
         input_path = Path(folder, "source.rgba")
@@ -106,5 +106,4 @@ if __name__ == "__main__":
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--probe", required=True, type=Path)
     parser.add_argument("--legacy", type=Path)
-    parser.add_argument("--image", type=Path)
     main(parser.parse_args())

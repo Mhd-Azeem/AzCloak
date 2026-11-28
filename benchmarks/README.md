@@ -8,7 +8,7 @@ At the tested sizes, candidate SSIM was at least 0.9968 and PSNR was about 54.15
 
 `roundtrip.csv` compares a 512×512 synthetic fixture with its candidate and a shuffled, equal-energy pixel-delta baseline. Each comparison applies the same transform to the original and candidate. PNG and lossless WebP round trips preserved both sets of modified opaque pixels exactly. The candidate's held-out response shift declined from 0.02777 to 0.00445 after Lanczos half-size scaling followed by JPEG quality 80. After JPEG or scaling, the matched-noise baseline produced a larger response shift.
 
-Reproduce with Pillow and a C++20 compiler:
+Reproduce the v0.1.0 codec report from a checkout of the v0.1.0 source with Pillow and a C++20 compiler:
 
 ```sh
 g++ -std=c++20 -O3 -Iengine/core engine/core/cloak.cpp benchmarks/probe.cpp -o /tmp/azcloak-probe
@@ -24,3 +24,5 @@ The [host table](v0.2.0-host.csv) uses Balanced mode on synthetic images, with t
 The [independent table](v0.2.0-independent.csv) evaluates an Apache-2.0 [MobileNetV2 checkpoint](https://huggingface.co/onnxmodelzoo/mobilenetv2-7) in offline ONNX Runtime CPU inference. On one synthetic camera-like fixture, Maximum changed the top class from 605 to 416. Light, Balanced, Strong, the v0.1.0 Maximum baseline and the shuffled-delta control kept class 605. PNG kept the Maximum change. JPEG quality 80, half-size scaling and combined scaling and JPEG did not show a Maximum top-class change against their identically transformed originals. The screenshot-like resize, brightness and sharpness simulations retained the flip on this fixture. This is a single fixture and one held-out classifier, not a measured protection rate or a result on face recognition.
 
 Run the independent experiment with the two probe executables and `benchmarks/independent.py --model PATH --probe PATH --legacy PATH`. The legacy probe was built from the v0.1.0 release sources with Maximum selected. The MobileNetV2 checksum is enforced by the test script. Neither independent-model weights nor the user's images are in the repository or app packages.
+
+For the current codec run, build the CMake test targets and run `python benchmarks/roundtrip.py build/engine_probe` with Pillow installed. The MobileNetV2 benchmark is restricted to the synthetic fixture and explicitly disables ONNX Runtime telemetry before creating a session. The mobile and desktop apps use their own native engine with no ONNX Runtime dependency.
