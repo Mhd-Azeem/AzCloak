@@ -1,0 +1,15 @@
+transform,candidate,ssim,psnr_db,held_out_filter_shift
+identity,cloak,0.996842,54.1514,0.0277699
+identity,matched_noise,0.996893,54.1514,0.0240125
+png,cloak,0.996842,54.1514,0.0277699
+png,matched_noise,0.996893,54.1514,0.0240125
+webp_lossless,cloak,0.996842,54.1514,0.0277699
+webp_lossless,matched_noise,0.996893,54.1514,0.0240125
+jpeg_95,cloak,0.997378,55.2506,0.0173651
+jpeg_95,matched_noise,0.994159,51.2744,0.0197349
+jpeg_80,cloak,0.996478,51.7578,0.0110323
+jpeg_80,matched_noise,0.995206,50.4075,0.0138895
+resize_half,cloak,0.999684,64.9242,0.00900182
+resize_half,matched_noise,0.996812,53.4583,0.0198601
+resize_half_jpeg_80,cloak,0.999791,61.8121,0.00445163
+resize_half_jpeg_80,matched_noise,0.997907,51.3549,0.0178432
