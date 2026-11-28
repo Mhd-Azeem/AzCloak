@@ -56,7 +56,13 @@ class MainActivity : ComponentActivity() {
                 ) { uri -> uri?.let(model::load) }
                 var page by remember { mutableIntStateOf(0) }
                 var originalFraction by remember(model.output) { mutableFloatStateOf(0.5f) }
-                val labels = listOf("Home", "History", "Settings", "Verify")
+                val labels = listOf("Home", "History", "Settings", "Verify", "Consent")
+                val consentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let(model::selectConsent)
+                }
+                val consentVerifyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let(model::verifyConsent)
+                }
                 val pickOriginal = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
                     it?.let { uri -> model.setVerificationImage(uri, true) }
                 }
@@ -171,6 +177,57 @@ class MainActivity : ComponentActivity() {
                                         Modifier.fillMaxWidth().heightIn(max = 280.dp))
                                     Text("Sampled maximum RGB difference · amplified ×32")
                                 }
+                            }
+                            4 -> {
+                                Text("AZ Consent Shield", style = MaterialTheme.typography.titleLarge)
+                                var mask by remember { mutableIntStateOf(31) }
+                                var method by remember { mutableIntStateOf(2) }
+                                var combined by remember { mutableStateOf(false) }
+                                Text(if (combined) "Combined Protection · uses the Home cloak mode" else "Consent Shield Only")
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Switch(checked = combined, enabled = !model.busy, onCheckedChange = { combined = it })
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Also apply AI Cloak")
+                                }
+                                ConsentRecord.restrictions.forEachIndexed { index, restriction ->
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Checkbox(checked = mask and (1 shl index) != 0, enabled = !model.busy,
+                                            onCheckedChange = { mask = mask xor (1 shl index) })
+                                        Text("Prohibit $restriction")
+                                    }
+                                }
+                                listOf("Signed metadata only", "Unsigned watermark only", "Signed metadata and watermark")
+                                    .forEachIndexed { index, label ->
+                                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            RadioButton(selected = method == index, enabled = !model.busy,
+                                                onClick = { method = index })
+                                            Text(label)
+                                        }
+                                    }
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    consentPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
+                                }) { Text("Select image file") }
+                                Text(model.consentSourceLabel)
+                                Button(enabled = !model.busy && model.consentSource != null && mask > 0,
+                                    onClick = { model.exportConsent(mask, method, combined) }) {
+                                    Text("Embed, verify and save")
+                                }
+                                if (model.consentActive) OutlinedButton(onClick = model::cancel) { Text("Cancel") }
+                                model.consentSaved?.let { uri ->
+                                    OutlinedButton(enabled = !model.busy, onClick = {
+                                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                            type = contentResolver.getType(uri) ?: "image/*"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }, null))
+                                    }) { Text("Share verified export") }
+                                }
+                                HorizontalDivider()
+                                Text("Verify Consent", style = MaterialTheme.typography.titleLarge)
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    consentVerifyPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
+                                }) { Text("Open image for local verification") }
+                                Text(model.consentReport)
                             }
                         }
                         if (model.status.isNotBlank()) Text(model.status)
@@ -425,6 +482,63 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             }
         } finally {
             actual.recycle()
+        }
+    }
+
+    var consentSource by mutableStateOf<Uri?>(null)
+        private set
+    var consentSourceLabel by mutableStateOf("No image selected")
+        private set
+    var consentSaved by mutableStateOf<Uri?>(null)
+        private set
+    var consentReport by mutableStateOf("")
+        private set
+    var consentActive by mutableStateOf(false)
+        private set
+
+    fun selectConsent(uri: Uri) {
+        if (busy) return
+        consentSource = uri
+        consentSourceLabel = "Image selected"
+        consentSaved = null
+        consentReport = ""
+        status = ""
+    }
+
+    fun verifyConsent(uri: Uri) = run("Reading consent restrictions…") {
+        consentReport = withContext(Dispatchers.IO) { ConsentImages.verify(app, uri) }
+        status = ""
+    }
+
+    fun exportConsent(mask: Int, method: Int, combined: Boolean) {
+        val source = consentSource ?: return
+        val requested = if (combined) mode else null
+        run("Embedding and checking restrictions…") {
+            consentReport = ""
+            consentSaved = null
+            consentActive = true
+            cancelled.set(false)
+            try {
+                val exported = withContext(Dispatchers.IO) {
+                    var last = -2
+                    ConsentImages.export(app, source, mask, method, requested) { iteration, limit ->
+                        if (iteration >= 0 && iteration != last) {
+                            last = iteration
+                            viewModelScope.launch { status = "Cloaking · iteration $iteration / $limit" }
+                        }
+                        if (requested != null) {
+                            while (!cancelled.get() && (power?.currentThermalStatus ?: 0) >=
+                                PowerManager.THERMAL_STATUS_SEVERE) Thread.sleep(250)
+                        }
+                        !cancelled.get()
+                    }
+                }
+                consentSaved = exported.uri
+                consentReport = exported.report
+                history = (listOf(exported.name) + history.lineSequence().filter { it.isNotBlank() }.take(49)).joinToString("\n")
+                preferences.edit().putString("history", history).apply()
+                status = ""
+            } finally { consentActive = false }
         }
     }
 

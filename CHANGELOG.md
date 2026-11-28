@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Added offline Consent Shield flags, signed XMP, experimental pixel marker, and export verification.
+- Added Android gallery and Windows batch workflows and a new shield app icon.
+
 ## 0.3.0
 
 - Added joint optimization over two pretrained SqueezeNet checkpoints in Strong and Maximum.

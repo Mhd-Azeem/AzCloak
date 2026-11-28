@@ -43,3 +43,9 @@ unshare --user --map-root-user --net python benchmarks/vision_language.py \
 ```
 
 The installed apps contain neither ONNX Runtime nor CLIP. VLM optimization, generated captions, in-app independent inference, facial privacy, and physical device performance remain unverified or unimplemented.
+
+## Consent Shield v0.4.0
+
+[Consent recovery data](v0.4.0-consent.csv) comes from a generated 256 × 256 RGB gradient with opaque alpha. Native tests embedding and extracting XMP in PNG, JPEG and WebP recovered the consent packet and identical decoded pixels. They exercised all five single flags and the combined mask, one corrected marker bit, malformed containers and 49 unmarked raster samples. These are fixture tests, not field error-rate measurements.
+
+The marker survived exact PNG re-encoding, lossless WebP conversion and removal of the AZ metadata in this fixture. JPEG and lossy WebP conversion, resizing, simulated screenshot and social processing, cropping, and the tested brightness and contrast adjustments defeated recovery. The original combined output recovered both layers. Ordinary re-encoding discarded XMP in these tests. Signed record tamper and content binding are tested separately in Windows CI using the production record implementation. Android Keystore runtime and physical device tests are pending.

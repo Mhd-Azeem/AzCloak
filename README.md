@@ -1,4 +1,4 @@
-# AZ Cloak v0.3.0
+# AZ Cloak v0.4.0
 
 AZ Cloak is an experimental offline image-cloaking prototype for Android and Windows. It applies bounded pretrained SqueezeNet-guided pixel changes and retains candidates that meet its visual-quality thresholds. AI protection effectiveness remains unverified.
 
@@ -25,3 +25,7 @@ Android supports a single image, on-device preview, and gallery PNG or lossless 
 Run `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build && ctest --test-dir build --output-on-failure`. See [technical notes](docs/engine.md), [benchmark and effectiveness report](benchmarks/README.md), and [privacy policy](PRIVACY.md).
 
 Strong and Maximum use two pretrained SqueezeNet checkpoints. Independent MobileNetV2 and CLIP research runs separately on synthetic inputs. See [benchmarks](benchmarks/README.md) for the measured results.
+
+## Consent Shield
+
+Open **Consent** on Android or **Consent Shield** on Windows to embed restrictions or verify a file. Home retains AI Cloak Only. Consent Shield offers signed metadata, an unsigned pixel marker, or both. Enable **Also apply AI Cloak** for combined export. See [protocol and compatibility](docs/consent-shield.md) and [recovery tests](benchmarks/v0.4.0-consent.csv).

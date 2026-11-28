@@ -46,3 +46,25 @@ extern "C" __declspec(dllexport) int verify_pair(
 extern "C" __declspec(dllexport) const char* engine_version() {
     return az::engineVersion().data();
 }
+
+#include "consent.hpp"
+#include <cstring>
+#include <memory>
+
+extern "C" __declspec(dllexport) int consent_transform(int operation,
+    const std::uint8_t* data, int length, const std::uint8_t* options, int optionsLength,
+    std::uint8_t** output) {
+    try {
+        if (!output || length < 0 || optionsLength < 0) return -1;
+        *output = nullptr;
+        const auto result = az::consent::transform(operation,
+            {data, static_cast<std::size_t>(length)}, {options, static_cast<std::size_t>(optionsLength)});
+        if (result.empty()) return 0;
+        auto buffer = std::make_unique<std::uint8_t[]>(result.size());
+        std::memcpy(buffer.get(), result.data(), result.size());
+        *output = buffer.release();
+        return static_cast<int>(result.size());
+    } catch (...) { return -1; }
+}
+
+extern "C" __declspec(dllexport) void consent_free(std::uint8_t* buffer) { delete[] buffer; }

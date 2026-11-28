@@ -24,6 +24,7 @@ jobs:
       - run: ctest --test-dir build --output-on-failure
       - run: python -m pip install pillow
       - run: python benchmarks/roundtrip.py build/engine_probe
+      - run: python tests/consent_roundtrip.py build/consent_probe
   android:
     runs-on: ubuntu-latest
     steps:
@@ -49,11 +50,11 @@ jobs:
         run: |
           apk=apps/android/app/build/outputs/apk/release/app-release.apk
           "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/az-apk-badging
-          grep -F "versionCode='3' versionName='0.3.0'" /tmp/az-apk-badging
+          grep -F "versionCode='4' versionName='0.4.0'" /tmp/az-apk-badging
           unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libazcloak_jni.so
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-android-0.3.0
+          name: azcloak-android-0.4.0
           path: apps/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
   windows:
@@ -68,12 +69,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - run: python -m pip install pillow
+      - run: python assets/build_icon.py apps/windows/obj/AZ-Cloak.ico
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
       - shell: pwsh
         run: |
           $engine = (Resolve-Path build/apps/windows/Release/azcloak_native.dll).Path
+          python -c "from PIL import Image; Image.new('RGB',(64,64),'red').save('build/consent-a.png'); Image.new('RGB',(64,64),'blue').save('build/consent-b.png')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project tests/ConsentSmoke/ConsentSmoke.csproj -c Release "-p:NativeEngine=$engine" -- build/consent-a.png build/consent-b.png
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish apps/windows/AzCloak.csproj -c Release -r win-x64 --self-contained true "-p:NativeEngine=$engine" -o artifacts/portable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet list apps/windows/AzCloak.csproj package --vulnerable --include-transitive
@@ -83,7 +90,7 @@ jobs:
           }
           Copy-Item LICENSE artifacts/portable/AZ-Cloak-LICENSE.txt
           Copy-Item models/NOTICE.txt artifacts/portable/AZ-Cloak-Model-NOTICE.txt
-          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.3.0-portable.zip
+          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.4.0-portable.zip
       - shell: pwsh
         run: |
           $compiler = "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
@@ -92,10 +99,10 @@ jobs:
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-windows-0.3.0
+          name: azcloak-windows-0.4.0
           path: |
-            artifacts/AZ-Cloak-0.3.0-portable.zip
-            artifacts/AZ-Cloak-0.3.0-Setup.exe
+            artifacts/AZ-Cloak-0.4.0-portable.zip
+            artifacts/AZ-Cloak-0.4.0-Setup.exe
           if-no-files-found: error
   prerelease:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -116,13 +123,13 @@ jobs:
           if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
             exit 0
           fi
-          if gh release view v0.3.0 >/dev/null 2>&1; then
+          if gh release view v0.4.0 >/dev/null 2>&1; then
             exit 0
           fi
-          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.3.0-arm64.apk
-          gh release create v0.3.0 --target "$GITHUB_SHA" --prerelease \
-            --title "AZ Cloak 0.3.0 (experimental)" \
-            --notes "Offline two-checkpoint SqueezeNet prototype with full-resolution export validation. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
-            artifacts/AZ-Cloak-0.3.0-arm64.apk \
-            artifacts/AZ-Cloak-0.3.0-portable.zip \
-            artifacts/AZ-Cloak-0.3.0-Setup.exe
+          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.4.0-arm64.apk
+          gh release create v0.4.0 --target "$GITHUB_SHA" --prerelease \
+            --title "AZ Cloak 0.4.0 (experimental)" \
+            --notes "Offline Consent Shield with signed XMP and an experimental pixel marker. C2PA credentials are unsupported. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
+            artifacts/AZ-Cloak-0.4.0-arm64.apk \
+            artifacts/AZ-Cloak-0.4.0-portable.zip \
+            artifacts/AZ-Cloak-0.4.0-Setup.exe

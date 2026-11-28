@@ -82,6 +82,7 @@ public partial class MainWindow : Window
 
     private async void Run(object sender, RoutedEventArgs e)
     {
+        if (consentCancellation != null) return;
         var folder = new OpenFolderDialog { Title = "Select a folder for PNG exports" };
         if (folder.ShowDialog(this) != true) return;
         using var source = new CancellationTokenSource();

@@ -79,3 +79,30 @@ extern "C" JNIEXPORT jdoubleArray JNICALL Java_az_cloak_Engine_verify(
 extern "C" JNIEXPORT jstring JNICALL Java_az_cloak_Engine_version(JNIEnv* env, jobject) {
     return env->NewStringUTF(az::engineVersion().data());
 }
+
+#include "consent.hpp"
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_az_cloak_Engine_consent(
+    JNIEnv* env, jobject, jint operation, jbyteArray input, jbyteArray options) {
+    try {
+        const auto read = [&](jbyteArray inputArray) {
+            az::consent::Bytes data(env->GetArrayLength(inputArray));
+            if (!data.empty())
+                env->GetByteArrayRegion(inputArray, 0, static_cast<jsize>(data.size()),
+                                        reinterpret_cast<jbyte*>(data.data()));
+            return data;
+        };
+        const auto bytes = read(input);
+        const auto args = read(options);
+        if (env->ExceptionCheck()) return nullptr;
+        const auto output = az::consent::transform(operation, bytes, args);
+        auto result = env->NewByteArray(static_cast<jsize>(output.size()));
+        if (result && !output.empty())
+            env->SetByteArrayRegion(result, 0, static_cast<jsize>(output.size()),
+                                    reinterpret_cast<const jbyte*>(output.data()));
+        return result;
+    } catch (const std::exception& error) {
+        if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), error.what());
+        return nullptr;
+    }
+}

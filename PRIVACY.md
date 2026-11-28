@@ -7,3 +7,5 @@ Selected images and unsaved candidates are held in memory during use. Explicit e
 The pretrained image classifier is part of the installed native engine. Its inputs, gradients and scores stay on the device. The verification view reads only the images you select.
 
 v0.3.0 packages two classification checkpoints in the native engine. Research-only MobileNetV2 and CLIP evaluation uses generated fixtures and is separate from both apps.
+
+Consent Shield uses a random record identifier and a locally generated signing key. Signed exports contain the public key, a stable key fingerprint, the creation timestamp and selected restrictions. Repeated use of the same key is linkable by that fingerprint. Private keys remain in Android Keystore or Windows CNG. Consent Shield verification runs on the device; external compliance testing is deferred.

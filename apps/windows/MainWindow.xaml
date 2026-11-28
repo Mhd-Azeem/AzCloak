@@ -48,6 +48,32 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
+      <TabItem Header="Consent Shield">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="16" AllowDrop="True" Drop="DropConsent">
+            <TextBlock Foreground="#F5F7F5" FontSize="22" Text="AZ Consent Shield"/>
+            <Button x:Name="ConsentSelect" Margin="0,8,0,4" Content="Select images" Click="SelectConsent"/>
+            <TextBlock x:Name="ConsentFiles" Foreground="#F5F7F5" Text="Select or drop image files"/>
+            <CheckBox x:Name="ConsentEdit" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit AI image editing"/>
+            <CheckBox x:Name="ConsentSwap" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit face swapping"/>
+            <CheckBox x:Name="ConsentDeepfake" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit deepfake generation"/>
+            <CheckBox x:Name="ConsentTrain" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit AI training, fine-tuning or dataset inclusion"/>
+            <CheckBox x:Name="ConsentManipulate" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit unauthorized manipulation"/>
+            <CheckBox x:Name="ConsentCombined" Foreground="#F5F7F5" Content="Also apply AI Cloak using the Home mode"/>
+            <ComboBox x:Name="ConsentMethod" SelectedIndex="2" Margin="0,8,0,8" AutomationProperties.Name="Embedding method">
+              <ComboBoxItem Content="Signed metadata only"/>
+              <ComboBoxItem Content="Unsigned watermark only"/>
+              <ComboBoxItem Content="Signed metadata and watermark"/>
+            </ComboBox>
+            <WrapPanel>
+              <Button x:Name="ConsentRun" Content="Embed, verify and save" Click="RunConsent" IsEnabled="False"/>
+              <Button x:Name="ConsentCancel" Content="Cancel" Click="CancelConsent" IsEnabled="False"/>
+              <Button Content="Verify Consent…" Click="VerifyConsent"/>
+            </WrapPanel>
+            <TextBlock x:Name="ConsentStatus" Margin="0,10,0,0" Foreground="#F5F7F5" TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
       <TabItem Header="Verify Protection">
         <StackPanel Margin="14">
           <Button Content="Select original and processed files" Click="VerifyFiles" HorizontalAlignment="Left"/>
