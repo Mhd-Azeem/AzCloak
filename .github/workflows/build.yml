@@ -25,6 +25,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
       - run: sdkmanager 'platforms;android-35' 'ndk;27.0.12077973' 'cmake;3.22.1'
       - run: gradle lintRelease assembleRelease -PprototypeSigning=true
         working-directory: apps/android
@@ -64,3 +65,29 @@ jobs:
             artifacts/AZ-Cloak-0.1.0-portable.zip
             artifacts/AZ-Cloak-0.1.0-Setup.exe
           if-no-files-found: error
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [engine, android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish experimental prerelease once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            exit 0
+          fi
+          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.1.0-arm64.apk
+          gh release create v0.1.0 --target "$GITHUB_SHA" --prerelease \
+            --title "AZ Cloak 0.1.0 (experimental)" \
+            --notes "Offline gradient-guided filter prototype. AI protection and physical device compatibility are unverified. The ARM64 APK uses development signing." \
+            artifacts/AZ-Cloak-0.1.0-arm64.apk \
+            artifacts/AZ-Cloak-0.1.0-portable.zip \
+            artifacts/AZ-Cloak-0.1.0-Setup.exe
