@@ -17,6 +17,10 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DBUILD_TESTING=OFF", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") } }
     }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     buildFeatures { compose = true }
     externalNativeBuild {
         cmake {
@@ -32,6 +36,8 @@ android {
         }
     }
 }
+
+kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
