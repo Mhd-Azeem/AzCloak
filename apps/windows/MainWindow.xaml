@@ -1,0 +1,66 @@
+<Window x:Class="AzCloak.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AZ Cloak" Width="850" Height="720" MinWidth="520" MinHeight="480"
+        AllowDrop="True" Drop="FilesDropped" Background="#151A1B" Foreground="#F5F7F5">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Margin" Value="0,0,8,6"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock Text="AZ Cloak" FontSize="30" FontWeight="SemiBold"/>
+      <TextBlock Text="Experimental offline image processing. AI protection is unverified."
+                 Margin="0,6,0,0" TextWrapping="Wrap"/>
+    </StackPanel>
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,10,0,0"
+               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <TabControl Background="#28302E">
+      <TabItem Header="Home">
+        <DockPanel Margin="14">
+          <WrapPanel DockPanel.Dock="Top">
+            <Button x:Name="OpenButton" Click="Open" Content="Select images"/>
+            <ComboBox x:Name="Modes" SelectedIndex="1" Width="113" Margin="0,0,8,6"
+                      AutomationProperties.Name="Processing mode">
+              <ComboBoxItem>Light</ComboBoxItem><ComboBoxItem>Balanced</ComboBoxItem>
+              <ComboBoxItem>Strong</ComboBoxItem><ComboBoxItem>Maximum</ComboBoxItem>
+              <ComboBoxItem>Auto</ComboBoxItem>
+            </ComboBox>
+            <Button x:Name="RunButton" Click="Run" Content="Cloak and export PNG" Background="#B7F34C"/>
+            <Button x:Name="CancelButton" Click="Cancel" Content="Cancel" IsEnabled="False"/>
+          </WrapPanel>
+          <ProgressBar x:Name="Progress" DockPanel.Dock="Top" Height="6" Margin="0,6"/>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+            <CheckBox x:Name="ShowOriginal" Content="Show original" Foreground="#F5F7F5"
+                      Checked="UpdatePreview" Unchecked="UpdatePreview" Margin="0,10,12,0"/>
+            <Slider x:Name="Zoom" Minimum="1" Maximum="4" Value="1" Width="110"
+                    Margin="0,10,0,0" AutomationProperties.Name="Preview zoom"/>
+          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Image x:Name="Preview" MaxWidth="720" MaxHeight="420" StretchDirection="DownOnly">
+              <Image.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding ElementName=Zoom,Path=Value}"
+                                ScaleY="{Binding ElementName=Zoom,Path=Value}"/>
+              </Image.LayoutTransform>
+            </Image>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="History">
+        <DockPanel Margin="14">
+          <Button Click="ClearHistory" DockPanel.Dock="Top" HorizontalAlignment="Left"
+                  Content="Clear history"/>
+          <ListBox x:Name="History"/>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Settings">
+        <StackPanel Margin="14">
+          <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap"
+                     Text="Processing uses the CPU. PNG exports omit the original metadata."/>
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

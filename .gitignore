@@ -1,0 +1,9 @@
+/build/
+/artifacts/
+**/.cxx/
+**/.gradle/
+**/build/
+**/bin/
+**/obj/
+**/local.properties
+/core

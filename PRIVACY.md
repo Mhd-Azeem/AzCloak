@@ -1,0 +1,5 @@
+# AZ Cloak privacy policy
+
+AZ Cloak processes user-selected photos on the device. The applications contain no accounts, telemetry, advertisements, network inference, or cloud photo uploads. The Android application requests no network permission.
+
+Selected images and unsaved candidates are held in memory during use. Explicit exports are written to the Android gallery or the Windows folder you select. The applications store a local history of export names, which can be cleared in the History view. Clearing history leaves exported files in place. Android sharing passes the selected export to the receiving app you choose.

@@ -1,0 +1,66 @@
+name: AZ Cloak builds
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: sdkmanager 'platforms;android-35' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - run: gradle lintRelease assembleRelease -PprototypeSigning=true
+        working-directory: apps/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azcloak-android-experimental
+          path: apps/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - shell: pwsh
+        run: |
+          $engine = (Resolve-Path build/apps/windows/Release/azcloak_native.dll).Path
+          dotnet publish apps/windows/AzCloak.csproj -c Release -r win-x64 --self-contained true "-p:NativeEngine=$engine" -o artifacts/portable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet list apps/windows/AzCloak.csproj package --vulnerable --include-transitive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.1.0-portable.zip
+      - shell: pwsh
+        run: |
+          $compiler = "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler apps/windows/installer.iss
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azcloak-windows-experimental
+          path: |
+            artifacts/AZ-Cloak-0.1.0-portable.zip
+            artifacts/AZ-Cloak-0.1.0-Setup.exe
+          if-no-files-found: error

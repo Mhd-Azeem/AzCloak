@@ -1,0 +1,40 @@
+plugins {
+    id("com.android.application") version "8.9.2"
+    id("org.jetbrains.kotlin.android") version "2.1.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
+}
+
+android {
+    namespace = "az.cloak"
+    compileSdk = 35
+    ndkVersion = "27.0.12077973"
+    defaultConfig {
+        applicationId = "az.cloak"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild { cmake { arguments += "-DBUILD_TESTING=OFF" } }
+    }
+    buildFeatures { compose = true }
+    externalNativeBuild {
+        cmake {
+            path = file("../../../CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    buildTypes {
+        release {
+            if (providers.gradleProperty("prototypeSigning").orNull == "true") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+    implementation("androidx.compose.material3:material3:1.3.2")
+}
