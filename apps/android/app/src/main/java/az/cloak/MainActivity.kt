@@ -129,12 +129,15 @@ class MainActivity : ComponentActivity() {
                                 if (model.output != null) {
                                     Text("Result ← Compare → Original")
                                     Slider(value = originalFraction, onValueChange = { originalFraction = it })
-                                    Button(enabled = !model.busy, onClick = model::save) { Text("Save PNG") }
+                                    Button(enabled = !model.busy, onClick = { model.save(false) }) { Text("Save PNG") }
+                                    OutlinedButton(enabled = !model.busy, onClick = { model.save(true) }) {
+                                        Text("Save lossless WebP")
+                                    }
                                 }
                                 model.saved?.let { uri ->
                                     OutlinedButton(onClick = {
                                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                            type = "image/png"
+                                            type = contentResolver.getType(uri) ?: "image/*"
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }, null))
@@ -160,6 +163,11 @@ class MainActivity : ComponentActivity() {
                                 Text(model.verificationCandidateSize)
                                 Button(enabled = !model.busy, onClick = model::verifyPair) { Text("Verify locally") }
                                 Text(model.verificationReport)
+                                model.verificationDifference?.let { heatmap ->
+                                    Image(heatmap.asImageBitmap(), "Amplified RGB difference map",
+                                        Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                                    Text("Sampled maximum RGB difference · amplified ×32")
+                                }
                             }
                         }
                         if (model.status.isNotBlank()) Text(model.status)
@@ -200,6 +208,8 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
     private var verificationCandidateName by mutableStateOf("")
     val verificationOriginalSize get() = verificationOriginalName
     val verificationCandidateSize get() = verificationCandidateName
+    var verificationDifference by mutableStateOf<Bitmap?>(null)
+        private set
     var verificationReport by mutableStateOf("Independent AI protection testing is unavailable in this view.")
         private set
     private val cancelled = AtomicBoolean()
@@ -226,6 +236,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             verificationCandidateName = dimensions
         }
         verificationReport = ""
+        verificationDifference = null
         status = ""
     }
 
@@ -234,6 +245,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
         val b = verificationCandidate ?: output ?: error("Select a processed image.")
         verificationOriginalName = "${a.width} × ${a.height}"
         verificationCandidateName = "${b.width} × ${b.height}"
+        verificationDifference = null
         verificationReport = if (a.width != b.width || a.height != b.height) {
             "Visual verification failed: dimensions differ. AI comparison skipped."
         } else withContext(Dispatchers.Default) {
@@ -251,7 +263,35 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 fields[5], fields[6], if (fields[7] == 1.0) "preserved" else "changed",
                 modelStatus, fields[9], fields[10], fields[11], fields[12], Engine.version())
         }
+        if (a.width == b.width && a.height == b.height) {
+            verificationDifference = withContext(Dispatchers.Default) { differencePreview(a, b) }
+        }
         status = ""
+    }
+
+    private fun differencePreview(a: Bitmap, b: Bitmap): Bitmap {
+        val scale = minOf(1.0, 640.0 / maxOf(a.width, a.height))
+        val width = maxOf(1, (a.width * scale).toInt())
+        val height = maxOf(1, (a.height * scale).toInt())
+        val heat = IntArray(width * height)
+        val rowA = IntArray(a.width)
+        val rowB = IntArray(a.width)
+        for (y in 0 until height) {
+            val sourceY = y * a.height / height
+            a.getPixels(rowA, 0, a.width, 0, sourceY, a.width, 1)
+            b.getPixels(rowB, 0, b.width, 0, sourceY, b.width, 1)
+            for (x in 0 until width) {
+                val sourceX = x * a.width / width
+                val p = rowA[sourceX]
+                val q = rowB[sourceX]
+                val red = kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255))
+                val green = kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255))
+                val blue = kotlin.math.abs((p and 255) - (q and 255))
+                val level = (maxOf(red, green, blue) * 32).coerceAtMost(255)
+                heat[y * width + x] = android.graphics.Color.rgb(level, level, level)
+            }
+        }
+        return Bitmap.createBitmap(heat, width, height, Bitmap.Config.ARGB_8888)
     }
 
     private fun pixels(image: Bitmap): IntArray = IntArray(image.width * image.height).also {
@@ -325,23 +365,25 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
 
     fun cancel() { cancelled.set(true) }
 
-    fun save() {
+    fun save(webp: Boolean) {
         val image = output ?: return
-        run("Saving lossless PNG…") {
-            val name = "AZ-Cloak-${System.currentTimeMillis()}.png"
+        val extension = if (webp) "webp" else "png"
+        val format = if (webp) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.PNG
+        run("Saving lossless $extension…") {
+            val name = "AZ-Cloak-${System.currentTimeMillis()}.$extension"
             saved = withContext(Dispatchers.IO) {
                 val resolver = app.contentResolver
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/$extension")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
                 try {
                     checkNotNull(resolver.openOutputStream(uri)).use {
-                        check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                        check(image.compress(format, 100, it))
                     }
-                    verifyPng(uri, image)
+                    verifyExport(uri, image)
                     values.clear()
                     values.put(MediaStore.Images.Media.IS_PENDING, 0)
                     check(resolver.update(uri, values, null, null) == 1)
@@ -353,11 +395,11 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             }
             history = (listOf(name) + history.lineSequence().filter { it.isNotBlank() }.take(49)).joinToString("\n")
             preferences.edit().putString("history", history).apply()
-            status = "Saved to gallery"
+            status = "Verified export saved to gallery"
         }
     }
 
-    private fun verifyPng(uri: Uri, expected: Bitmap) {
+    private fun verifyExport(uri: Uri, expected: Bitmap) {
         val actual = ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(app.contentResolver, uri)
         ) { decoder, _, _ ->
@@ -366,7 +408,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
         }
         try {
             check(actual.width == expected.width && actual.height == expected.height) {
-                "PNG verification failed: dimensions changed."
+                "Export verification failed: dimensions changed."
             }
             val expectedRow = IntArray(expected.width)
             val actualRow = IntArray(actual.width)
@@ -374,7 +416,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 expected.getPixels(expectedRow, 0, expected.width, 0, row, expected.width, 1)
                 actual.getPixels(actualRow, 0, actual.width, 0, row, actual.width, 1)
                 check(expectedRow.contentEquals(actualRow)) {
-                    "PNG verification failed: decoded pixels changed."
+                    "Export verification failed: decoded pixels changed."
                 }
             }
         } finally {

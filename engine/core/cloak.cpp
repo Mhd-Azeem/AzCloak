@@ -218,7 +218,6 @@ Result cloak(const Image& original, Mode mode, const std::function<bool(Progress
             break;
         }
     }
-    if (proceed && !proceed({settings.iterations, settings.iterations})) best.cancelled = true;
     return best;
 }
 }

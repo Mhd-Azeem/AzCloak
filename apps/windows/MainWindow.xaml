@@ -53,6 +53,8 @@
           <Button Content="Select original and processed files" Click="VerifyFiles" HorizontalAlignment="Left"/>
           <TextBlock x:Name="VerificationStatus" TextWrapping="Wrap" Foreground="#F5F7F5"
                      Text="Compare two images locally. Independent protection is unverified."/>
+          <Image x:Name="VerificationDifference" MaxHeight="280" StretchDirection="DownOnly"
+                 AutomationProperties.Name="Amplified RGB difference map"/>
         </StackPanel>
       </TabItem>
       <TabItem Header="History">

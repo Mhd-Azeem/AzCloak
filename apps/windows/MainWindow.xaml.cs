@@ -160,21 +160,24 @@ public partial class MainWindow : Window
         string candidatePath = dialog.FileName;
         button.IsEnabled = false;
         VerificationStatus.Text = "Comparing full-resolution images locally…";
+        VerificationDifference.Source = null;
         try
         {
-            VerificationStatus.Text = await Task.Run(() => VerifyFiles(originalPath, candidatePath));
+            var verification = await Task.Run(() => VerifyFiles(originalPath, candidatePath));
+            VerificationStatus.Text = verification.Report;
+            VerificationDifference.Source = verification.Difference;
         }
         catch (Exception error) { VerificationStatus.Text = error.Message; }
         finally { button.IsEnabled = true; }
     }
 
-    private static string VerifyFiles(string originalPath, string candidatePath)
+    private static (string Report, BitmapSource? Difference) VerifyFiles(string originalPath, string candidatePath)
     {
         var a = DecodeFullResolution(originalPath);
         var b = DecodeFullResolution(candidatePath);
         string dimensions = $"Original {a.Width} × {a.Height} · Processed {b.Width} × {b.Height}";
         if (a.Width != b.Width || a.Height != b.Height)
-            return dimensions + "\nVisual verification failed: dimensions differ. AI comparison skipped.";
+            return (dimensions + "\nVisual verification failed: dimensions differ. AI comparison skipped.", null);
         var fields = new double[13];
         int result = verify_pair(a.Bytes, b.Bytes, a.Width, a.Height, fields);
         if (result != 0) throw new InvalidOperationException(result == -2
@@ -182,12 +185,37 @@ public partial class MainWindow : Window
         string quality = fields[8] == 1 ? "Visual quality verified" : "Visual quality failed";
         string changes = fields[3] > 0 ? "Pixel changes detected" : "RGB pixels match";
         string alpha = fields[7] == 1 ? "preserved" : "changed";
-        return dimensions + $"\n{quality} · {changes}\nSSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" +
+        string report = dimensions + $"\n{quality} · {changes}\nSSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" +
             $"\nMean/max RGB difference {fields[2]:F3}/{fields[3]:F0} · Chroma difference {fields[4]:F3}" +
             $"\nEdges {fields[5]:F3} → {fields[6]:F3} · alpha {alpha}" +
             $"\nSqueezeNet 1.1 class {fields[9]:F0} → {fields[10]:F0} · Score RMS {fields[11]:F4}" +
             $" · Margin change {fields[12]:+0.0000;-0.0000;0}" +
             $"\nThis model is used for optimization. Independent protection was not tested. Engine {Marshal.PtrToStringAnsi(engine_version())}.";
+        return (report + "\nSampled maximum RGB difference · amplified ×32",
+            DifferencePreview(a.Bytes, b.Bytes, a.Width, a.Height));
+    }
+
+    private static BitmapSource DifferencePreview(byte[] a, byte[] b, int width, int height)
+    {
+        double scale = Math.Min(1.0, 640.0 / Math.Max(width, height));
+        int previewWidth = Math.Max(1, (int)(width * scale));
+        int previewHeight = Math.Max(1, (int)(height * scale));
+        var heat = new byte[previewWidth * previewHeight];
+        for (int y = 0; y < previewHeight; y++)
+        {
+            for (int x = 0; x < previewWidth; x++)
+            {
+                int offset = (y * height / previewHeight * width + x * width / previewWidth) * 4;
+                int difference = Math.Max(Math.Abs(a[offset] - b[offset]),
+                    Math.Max(Math.Abs(a[offset + 1] - b[offset + 1]),
+                             Math.Abs(a[offset + 2] - b[offset + 2])));
+                heat[y * previewWidth + x] = (byte)Math.Min(255, difference * 32);
+            }
+        }
+        var preview = BitmapSource.Create(previewWidth, previewHeight, 96, 96, PixelFormats.Gray8,
+            null, heat, previewWidth);
+        preview.Freeze();
+        return preview;
     }
 
     private static (int Width, int Height, byte[] Bytes) DecodeFullResolution(string path)
