@@ -70,7 +70,7 @@ internal object ConsentRecord {
         val key = signingKey()
         val publicKey = key.certificate.publicKey.encoded
         val fields = listOf(protocol(marker[0].toInt()), hex(marker.copyOfRange(1, 9)), marker[0].toString(),
-            Instant.ofEpochSecond(Instant.now().epochSecond).toString(), hash(publicKey), "0.6.0",
+            Instant.ofEpochSecond(Instant.now().epochSecond).toString(), hash(publicKey), "0.7.0",
             hash(canonical), encode(publicKey), if (watermarked) "1" else "0")
         val signature = Signature.getInstance("SHA256withECDSA").run {
             initSign(key.privateKey)

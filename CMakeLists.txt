@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
-project(AzCloak VERSION 0.6.0 LANGUAGES CXX)
-add_library(azcloak engine/core/cloak.cpp engine/core/network.cpp engine/core/consent.cpp engine/core/pixel_consent.cpp)
+project(AzCloak VERSION 0.7.0 LANGUAGES CXX)
+add_library(azcloak engine/core/cloak.cpp engine/core/network.cpp engine/core/consent.cpp engine/core/pixel_consent.cpp engine/core/maximum_consent.cpp)
 target_include_directories(azcloak PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/build")
 target_compile_features(azcloak PUBLIC cxx_std_20)
 target_include_directories(azcloak PUBLIC engine/core)

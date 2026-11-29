@@ -295,6 +295,7 @@ Bytes transform(int operation, View input, View options) {
         return xml;
     }
     if (operation >= 7 && operation <= 10) return pixelConsent(operation, input, options);
+    if (operation == 11) return maximumConsent(input, options);
     throw std::invalid_argument("Invalid consent operation");
 }
 }

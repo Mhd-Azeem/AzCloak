@@ -58,13 +58,13 @@ jobs:
         run: |
           apk=apps/android/app/build/outputs/apk/release/app-release.apk
           "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/az-apk-badging
-          grep -F "versionCode='6' versionName='0.6.0'" /tmp/az-apk-badging
+          grep -F "versionCode='7' versionName='0.7.0'" /tmp/az-apk-badging
           unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libazcloak_jni.so
           unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libtesseract.so
           unzip -Z1 "$apk" | grep -Fx assets/ocr/eng.traineddata
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-android-0.6.0
+          name: azcloak-android-0.7.0
           path: apps/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
   windows:
@@ -100,7 +100,7 @@ jobs:
           }
           Copy-Item LICENSE artifacts/portable/AZ-Cloak-LICENSE.txt
           Copy-Item models/NOTICE.txt artifacts/portable/AZ-Cloak-Model-NOTICE.txt
-          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.6.0-portable.zip
+          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.7.0-portable.zip
       - shell: pwsh
         run: |
           $compiler = "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
@@ -109,10 +109,10 @@ jobs:
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-windows-0.6.0
+          name: azcloak-windows-0.7.0
           path: |
-            artifacts/AZ-Cloak-0.6.0-portable.zip
-            artifacts/AZ-Cloak-0.6.0-Setup.exe
+            artifacts/AZ-Cloak-0.7.0-portable.zip
+            artifacts/AZ-Cloak-0.7.0-Setup.exe
           if-no-files-found: error
   prerelease:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -133,13 +133,13 @@ jobs:
           if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
             exit 0
           fi
-          if gh release view v0.6.0 >/dev/null 2>&1; then
+          if gh release view v0.7.0 >/dev/null 2>&1; then
             exit 0
           fi
-          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.6.0-arm64.apk
-          gh release create v0.6.0 --target "$GITHUB_SHA" --prerelease \
-            --title "AZ Cloak 0.6.0 (experimental)" \
-            --notes "Experimental Pixel Consent microtext, offline inspection and OCR. External detection and compliance remain unverified. C2PA credentials are unsupported. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
-            artifacts/AZ-Cloak-0.6.0-arm64.apk \
-            artifacts/AZ-Cloak-0.6.0-portable.zip \
-            artifacts/AZ-Cloak-0.6.0-Setup.exe
+          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.7.0-arm64.apk
+          gh release create v0.7.0 --target "$GITHUB_SHA" --prerelease \
+            --title "AZ Cloak 0.7.0 (experimental)" \
+            --notes "Maximum Protection combines the existing offline layers that meet image quality checks. External detection and compliance remain unverified. C2PA credentials are unsupported. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
+            artifacts/AZ-Cloak-0.7.0-arm64.apk \
+            artifacts/AZ-Cloak-0.7.0-portable.zip \
+            artifacts/AZ-Cloak-0.7.0-Setup.exe

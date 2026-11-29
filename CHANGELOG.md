@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Added a one-tap Maximum Protection preset with quality-checked layer selection and a saved-file report.
+
 ## 0.6.0
 
 - Added experimental RGB Pixel Consent with three visibility settings, PNG export and signed combined protection.

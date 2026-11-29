@@ -42,6 +42,26 @@ def run(probe):
             assert native(4, marked) == b"\x3fAZCPPv06"
         native(7, bytes(128 * 128 * 4), struct.pack("<IIB", 128, 128, 1), ok=False)
         native(7, bytes(width * height * 4), struct.pack("<IIB", width, height, 1), ok=False)
+        marker = b"\x3fAZCPPv07"
+        def maximum(data, width, height):
+            return native(11, data, struct.pack("<IIB", width, height, 2) + marker + data)
+        combined = maximum(before, width, height)
+        assert combined[0] == 3 and combined[1] in range(3)
+        assert len(combined[2:]) == len(before)
+        assert native(4, combined[2:]) == marker
+        tight = bytes([120, 120, 120, 255]) * 312 * 104
+        assert maximum(tight, 312, 104)[:2] == bytes([3, 0])
+        tiny = bytes([105, 120, 135, 255]) * 24 * 24
+        marked_only = maximum(tiny, 24, 24)
+        assert marked_only[:2] == bytes([1, 255])
+        assert native(4, marked_only[2:]) == marker
+        transparent = bytes(width * height * 4)
+        assert maximum(transparent, width, height) == bytes([0, 255]) + transparent
+        no_marker = bytearray(before)
+        for i in range(width * height // 408):
+            no_marker[i * 4 + 3] = 0
+        assert maximum(no_marker, width, height)[0] == 2
+        print("Maximum Protection: combined, marker-only, pixel-only and no-raster-layer paths passed.")
         print("Pixel Consent: all visibility bounds, dimensions, alpha, PNG, crop and legacy watermark passed.")
 
 

@@ -76,6 +76,7 @@
               <ComboBoxItem Content="Maximum readability"/>
             </ComboBox>
             <WrapPanel>
+              <Button x:Name="ConsentMaximum" Content="Maximum Protection" Click="RunConsent" IsEnabled="False"/>
               <Button x:Name="ConsentRun" Content="Embed, verify and save" Click="RunConsent" IsEnabled="False"/>
               <Button x:Name="ConsentCancel" Content="Cancel" Click="CancelConsent" IsEnabled="False"/>
             </WrapPanel>

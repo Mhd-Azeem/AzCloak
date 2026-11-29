@@ -94,11 +94,14 @@ internal object ConsentImages {
         val height = original.height
         val before = try { pixels(original) } finally { original.recycle() }
         val marker = ConsentRecord.marker(flags)
-        val pixel = method >= 3
-        val watermark = method in 1..2 || method == 4
+        val maximum = method == 5
+        var pixel = method in 3..4
+        var watermark = method in 1..2 || method == 4
         val signed = method != 1 && method != 3
-        val rasterChanged = pixel || watermark || cloakMode != null
-        if (pixel) require(Engine.consent(1, sourceBytes, empty).isEmpty() && recovered(before).isEmpty()) {
+        var rasterChanged = maximum || pixel || watermark || cloakMode != null
+        var cloakApplied = false
+        var actualVisibility = visibility
+        if (pixel || maximum) require(Engine.consent(1, sourceBytes, empty).isEmpty() && recovered(before).isEmpty()) {
             "Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker."
         }
         val expected = if (rasterChanged) before.clone() else before
@@ -106,13 +109,25 @@ internal object ConsentImages {
         if (cloakMode != null) {
             val stats = Engine.process(expected, width, height, cloakMode) { i, n -> proceed(i, n) }
             check(stats[3] == 0.0) { "Cancelled." }
-            check(stats[2] > 0) { "No valid AI cloak candidate was found. Choose Consent Shield Only to export the restrictions." }
+            cloakApplied = stats[2] > 0
+            check(cloakApplied || maximum) { "No valid AI cloak candidate was found. Choose Consent Shield Only to export the restrictions." }
+            if (!cloakApplied) before.copyInto(expected)
         }
-        if (pixel) {
+        if (maximum) {
+            checkpoint()
+            val options = dimensions(width, height, 2) + marker + rgba(before)
+            val candidate = Engine.consent(11, rgba(expected), options)
+            watermark = candidate[0].toInt() and 1 != 0
+            pixel = candidate[0].toInt() and 2 != 0
+            actualVisibility = candidate[1].toInt()
+            fromRgba(candidate.copyOfRange(2, candidate.size), expected)
+            rasterChanged = cloakApplied || pixel || watermark
+        }
+        if (pixel && !maximum) {
             val marked = Engine.consent(7, rgba(expected), dimensions(width, height, visibility))
             fromRgba(marked, expected)
         }
-        if (watermark) {
+        if (watermark && !maximum) {
             val raster = rgba(expected)
             val marked = Engine.consent(3, raster, marker)
             for (i in 2 until marked.size step 4) {
@@ -156,7 +171,7 @@ internal object ConsentImages {
             } finally { final.recycle() }
             check(outputPixels.contentEquals(expected)) { "Export changed decoded pixels." }
             val quality = if (rasterChanged) Engine.verify(before, outputPixels, width, height) else null
-            val qualityPassed = quality == null || if (pixel) {
+            val qualityPassed = quality == null || if (pixel || maximum) {
                 quality[0] >= 0.99 && quality[1] >= 40 && quality[7] == 1.0 &&
                     quality[6] + 0.05 >= quality[5] * 0.98
             } else quality[8] == 1.0
@@ -172,7 +187,13 @@ internal object ConsentImages {
             val fidelity = if (quality == null) "SSIM 1.00000 · PSNR ∞ (identical decoded pixels)"
                 else String.format(Locale.ROOT, "SSIM %.5f · PSNR %.2f dB", quality[0], quality[1])
             val elapsed = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
-            val headline = if (pixel) "Pixel notice saved and pixels verified. Readability has not been verified for this export."
+            val headline = if (maximum) {
+                val level = if (pixel) listOf("Minimal", "Balanced", "Maximum")[actualVisibility] else "omitted"
+                "Maximum Protection\nSigned consent: verified · Pixel notice: $level · " +
+                    "Watermark: ${if (watermark) "verified" else "omitted"} · " +
+                    "AI cloak: ${if (cloakApplied) "applied" else "no valid candidate"}\n" +
+                    "External AI recognition and compliance have not been verified."
+            } else if (pixel) "Pixel notice saved and pixels verified. Readability has not been verified for this export."
                 else "Consent restrictions have been embedded and locally verified."
             val layers = if (signed || watermark) "\n${inspection.report}" else ""
             return Export(uri, name, "$headline\n" +

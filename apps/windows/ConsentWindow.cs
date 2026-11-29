@@ -31,27 +31,28 @@ public partial class MainWindow
     {
         consentPaths = paths;
         ConsentFiles.Text = $"{paths.Length} image file(s) selected";
-        ConsentRun.IsEnabled = paths.Length > 0;
+        ConsentRun.IsEnabled = ConsentMaximum.IsEnabled = paths.Length > 0;
     }
 
     private async void RunConsent(object sender, RoutedEventArgs e)
     {
+        bool maximumPreset = ReferenceEquals(sender, ConsentMaximum);
         if (cancellation != null || consentCancellation != null) return;
         var options = new[] { ConsentEdit, ConsentSwap, ConsentDeepfake, ConsentTrain, ConsentManipulate };
         int mask = 0;
         for (int i = 0; i < options.Length; i++)
             if (options[i].IsChecked == true) mask |= 1 << i;
-        int method = ConsentMethod.SelectedIndex;
+        int method = maximumPreset ? 5 : ConsentMethod.SelectedIndex;
         if (ConsentUniversal.IsChecked == true || method >= 3) mask = 63;
         if (mask == 0) { ConsentStatus.Text = "Select at least one restriction."; return; }
         var dialog = new OpenFolderDialog { Title = "Select Consent Shield export folder" };
         if (dialog.ShowDialog(this) != true) return;
         using var cancellationSource = new CancellationTokenSource();
         consentCancellation = cancellationSource;
-        ConsentRun.IsEnabled = ConsentSelect.IsEnabled = false;
+        ConsentRun.IsEnabled = ConsentMaximum.IsEnabled = ConsentSelect.IsEnabled = false;
         ConsentCancel.IsEnabled = true;
         int visibility = PixelVisibility.SelectedIndex;
-        int? cloak = ConsentCombined.IsChecked == true ? Modes.SelectedIndex : null;
+        int? cloak = maximumPreset ? 3 : ConsentCombined.IsChecked == true ? Modes.SelectedIndex : null;
         int completed = 0;
         var failures = new List<string>();
         string report = "";
@@ -82,7 +83,7 @@ public partial class MainWindow
         finally
         {
             consentCancellation = null;
-            ConsentRun.IsEnabled = ConsentSelect.IsEnabled = true;
+            ConsentRun.IsEnabled = ConsentMaximum.IsEnabled = ConsentSelect.IsEnabled = true;
             ConsentCancel.IsEnabled = false;
         }
     }
@@ -140,10 +141,12 @@ public partial class MainWindow
         var input = ReadConsentFile(path);
         var before = DecodeConsent(input);
         byte[] marker = ConsentRecord.Marker(mask);
-        bool pixel = method >= 3;
+        bool maximum = method == 5;
+        bool pixel = method is 3 or 4;
         bool watermark = method is 1 or 2 or 4, signed = method is not (1 or 3);
-        bool rasterChanged = pixel || watermark || cloak != null;
-        if (pixel && (ConsentRecord.Transform(1, input).Length != 0 ||
+        bool rasterChanged = maximum || pixel || watermark || cloak != null;
+        bool cloakApplied = false;
+        if ((pixel || maximum) && (ConsentRecord.Transform(1, input).Length != 0 ||
             ConsentRecord.Transform(4, before.Bytes).Length != 0))
             throw new InvalidOperationException("Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker.");
         byte[] expected = rasterChanged ? (byte[])before.Bytes.Clone() : before.Bytes;
@@ -154,12 +157,26 @@ public partial class MainWindow
             int status = process(expected, before.Width, before.Height, mode,
                 (_, _) => token.IsCancellationRequested ? 0 : 1, metrics);
             token.ThrowIfCancellationRequested();
-            if (status < 0 || metrics[2] <= 0)
+            if (status < 0) throw new InvalidOperationException("AI cloak processing failed.");
+            cloakApplied = metrics[2] > 0;
+            if (!cloakApplied && !maximum)
                 throw new InvalidOperationException("No valid AI cloak candidate. Choose Consent Shield Only.");
+            if (!cloakApplied) before.Bytes.CopyTo(expected, 0);
         }
-        if (pixel)
+        if (maximum)
+        {
+            token.ThrowIfCancellationRequested();
+            byte[] options = [.. PixelDimensions(before.Width, before.Height, 2), .. marker, .. before.Bytes];
+            var candidate = ConsentRecord.Transform(11, expected, options);
+            watermark = (candidate[0] & 1) != 0;
+            pixel = (candidate[0] & 2) != 0;
+            visibility = candidate[1];
+            expected = candidate[2..];
+            rasterChanged = cloakApplied || pixel || watermark;
+        }
+        if (pixel && !maximum)
             expected = ConsentRecord.Transform(7, expected, PixelDimensions(before.Width, before.Height, visibility));
-        if (watermark)
+        if (watermark && !maximum)
         {
             var marked = ConsentRecord.Transform(3, expected, marker);
             for (int i = 2; i < marked.Length; i += 4)
@@ -195,7 +212,7 @@ public partial class MainWindow
             {
                 if (verify_pair(before.Bytes, decoded.Bytes, before.Width, before.Height, fields) != 0)
                     throw new InvalidDataException("Image quality calculation failed.");
-                bool valid = pixel ? fields[0] >= 0.99 && fields[1] >= 40 && fields[7] == 1 &&
+                bool valid = pixel || maximum ? fields[0] >= 0.99 && fields[1] >= 40 && fields[7] == 1 &&
                     fields[6] + 0.05 >= fields[5] * 0.98 : fields[8] == 1;
                 if (!valid) throw new InvalidDataException("Final export failed visual quality requirements. Try a lower visibility setting.");
             }
@@ -208,7 +225,11 @@ public partial class MainWindow
             File.Move(pending, destination);
             string quality = rasterChanged ? $"SSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" :
                 "SSIM 1.00000 · PSNR ∞ (identical decoded pixels)";
-            var headline = pixel ? "Pixel notice saved and pixels verified. Readability has not been verified for this export."
+            var visibilityName = pixel ? new[] { "Minimal", "Balanced", "Maximum" }[visibility] : "omitted";
+            var headline = maximum ? $"Maximum Protection\nSigned consent: verified · Pixel notice: {visibilityName} · " +
+                $"Watermark: {(watermark ? "verified" : "omitted")} · AI cloak: {(cloakApplied ? "applied" : "no valid candidate")}\n" +
+                "External AI recognition and compliance have not been verified."
+                : pixel ? "Pixel notice saved and pixels verified. Readability has not been verified for this export."
                 : "Consent restrictions have been embedded and locally verified.";
             return (name, headline + "\n" +
                 $"{before.Width} × {before.Height} preserved · {ext[1..].ToUpperInvariant()} · {clock.Elapsed.TotalSeconds:F2} s\n" +
