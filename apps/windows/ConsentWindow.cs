@@ -143,8 +143,9 @@ public partial class MainWindow
         bool pixel = method >= 3;
         bool watermark = method is 1 or 2 or 4, signed = method is not (1 or 3);
         bool rasterChanged = pixel || watermark || cloak != null;
-        if (pixel && ConsentRecord.Transform(1, input).Length != 0)
-            throw new InvalidOperationException("Select the unsigned original. Changing signed pixels would invalidate its consent record.");
+        if (pixel && (ConsentRecord.Transform(1, input).Length != 0 ||
+            ConsentRecord.Transform(4, before.Bytes).Length != 0))
+            throw new InvalidOperationException("Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker.");
         byte[] expected = rasterChanged ? (byte[])before.Bytes.Clone() : before.Bytes;
         token.ThrowIfCancellationRequested();
         if (cloak is int mode)

@@ -98,8 +98,8 @@ internal object ConsentImages {
         val watermark = method in 1..2 || method == 4
         val signed = method != 1 && method != 3
         val rasterChanged = pixel || watermark || cloakMode != null
-        if (pixel) require(Engine.consent(1, sourceBytes, empty).isEmpty()) {
-            "Select the unsigned original for Pixel Consent. Changing signed pixels would invalidate the existing record."
+        if (pixel) require(Engine.consent(1, sourceBytes, empty).isEmpty() && recovered(before).isEmpty()) {
+            "Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker."
         }
         val expected = if (rasterChanged) before.clone() else before
         checkpoint()

@@ -69,7 +69,7 @@
               <ComboBoxItem Content="Pixel Consent only"/>
               <ComboBoxItem Content="Pixel Consent + signed metadata and watermark"/>
             </ComboBox>
-            <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap" Text="Pixel Consent visibility. Higher readability can make the notice more visible."/>
+            <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap" Text="Pixel Consent always uses the universal no-edit notice. Higher readability can make it more visible."/>
             <ComboBox x:Name="PixelVisibility" SelectedIndex="1" Margin="0,4,0,8" AutomationProperties.Name="Pixel Consent visibility">
               <ComboBoxItem Content="Minimal visibility"/>
               <ComboBoxItem Content="Balanced visibility"/>

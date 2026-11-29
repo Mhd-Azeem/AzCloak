@@ -198,14 +198,14 @@ class MainActivity : ComponentActivity() {
                                     Text("Also apply AI Cloak")
                                 }
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Checkbox(checked = universal, enabled = !model.busy,
+                                    Checkbox(checked = universal || method >= 3, enabled = !model.busy && method < 3,
                                         onCheckedChange = { universal = it })
                                     Text("Prohibit all AI image editing")
                                 }
                                 if (universal) Text("Covers the entire image and includes AI training restrictions.")
                                 ConsentRecord.restrictions.forEachIndexed { index, restriction ->
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Checkbox(checked = universal || mask and (1 shl index) != 0, enabled = !model.busy && !universal,
+                                        Checkbox(checked = universal || method >= 3 || mask and (1 shl index) != 0, enabled = !model.busy && !universal && method < 3,
                                             onCheckedChange = { mask = mask xor (1 shl index) })
                                         Text("Prohibit $restriction")
                                     }
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 if (method >= 3) {
-                                    Text("Pixel Consent · Higher readability can make the notice more visible.")
+                                    Text("Pixel Consent always uses the universal no-edit notice. Higher readability can make it more visible.")
                                     listOf("Minimal visibility", "Balanced visibility", "Maximum readability")
                                         .forEachIndexed { index, label ->
                                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
