@@ -514,18 +514,176 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             saved = withContext(Dispatchers.IO) {
                 val resolver = app.contentResolver
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Me…1743 tokens truncated…inExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <Version>0.7.0</Version>
-    <AssemblyName>AzCloak</AssemblyName>
-    <ApplicationIcon Condition="Exists('obj/AZ-Cloak.ico')">obj/AZ-Cloak.ico</ApplicationIcon>
-  </PropertyGroup>
-  <ItemGroup>
-    <None Include="$(NativeEngine)" Link="azcloak_native.dll"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          Condition="'$(NativeEngine)' != ''" />
-  </ItemGroup>
-</Project>
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/$extension")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+                try {
+                    checkNotNull(resolver.openOutputStream(uri)).use {
+                        check(image.compress(format, 100, it))
+                    }
+                    verifyExport(uri, image)
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    check(resolver.update(uri, values, null, null) == 1)
+                    uri
+                } catch (error: Throwable) {
+                    resolver.delete(uri, null, null)
+                    throw error
+                }
+            }
+            history = (listOf(name) + history.lineSequence().filter { it.isNotBlank() }.take(49)).joinToString("\n")
+            preferences.edit().putString("history", history).apply()
+            status = "Verified export saved to gallery"
+        }
+    }
+
+    private fun verifyExport(uri: Uri, expected: Bitmap) {
+        val actual = ImageDecoder.decodeBitmap(
+            ImageDecoder.createSource(app.contentResolver, uri)
+        ) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+        }
+        try {
+            check(actual.width == expected.width && actual.height == expected.height) {
+                "Export verification failed: dimensions changed."
+            }
+            val expectedRow = IntArray(expected.width)
+            val actualRow = IntArray(actual.width)
+            for (row in 0 until actual.height) {
+                expected.getPixels(expectedRow, 0, expected.width, 0, row, expected.width, 1)
+                actual.getPixels(actualRow, 0, actual.width, 0, row, actual.width, 1)
+                check(expectedRow.contentEquals(actualRow)) {
+                    "Export verification failed: decoded pixels changed."
+                }
+            }
+        } finally {
+            actual.recycle()
+        }
+    }
+
+    var consentSource by mutableStateOf<Uri?>(null)
+        private set
+    var consentSourceLabel by mutableStateOf("No image selected")
+        private set
+    var consentSaved by mutableStateOf<Uri?>(null)
+        private set
+    var consentReport by mutableStateOf("")
+        private set
+    var consentActive by mutableStateOf(false)
+        private set
+
+    fun selectConsent(uri: Uri) {
+        if (busy) return
+        consentSource = uri
+        consentSourceLabel = "Image selected"
+        consentSaved = null
+        consentReport = ""
+        status = ""
+    }
+
+    fun verifyConsent(uri: Uri) = run("Reading consent restrictions…") {
+        consentReport = withContext(Dispatchers.IO) { ConsentImages.verify(app, uri) }
+        status = ""
+    }
+
+    fun exportConsent(mask: Int, method: Int, combined: Boolean, visibility: Int) {
+        val source = consentSource ?: return
+        val requested = if (method == 5) 3 else if (combined) mode else null
+        run("Embedding and checking restrictions…") {
+            consentReport = ""
+            consentSaved = null
+            consentActive = true
+            cancelled.set(false)
+            try {
+                val exported = withContext(Dispatchers.IO) {
+                    var last = -2
+                    ConsentImages.export(app, source, mask, method, requested, visibility) { iteration, limit ->
+                        if (iteration >= 0 && iteration != last) {
+                            last = iteration
+                            viewModelScope.launch { status = "Cloaking · iteration $iteration / $limit" }
+                        }
+                        if (requested != null) {
+                            while (!cancelled.get() && (power?.currentThermalStatus ?: 0) >=
+                                PowerManager.THERMAL_STATUS_SEVERE) Thread.sleep(250)
+                        }
+                        !cancelled.get()
+                    }
+                }
+                consentSaved = exported.uri
+                consentReport = exported.report
+                history = (listOf(exported.name) + history.lineSequence().filter { it.isNotBlank() }.take(49)).joinToString("\n")
+                preferences.edit().putString("history", history).apply()
+                status = ""
+            } finally { consentActive = false }
+        }
+    }
+
+    var pixelSource by mutableStateOf<Uri?>(null)
+        private set
+    var pixelView by mutableIntStateOf(0)
+        private set
+    var pixelBitmap by mutableStateOf<Bitmap?>(null)
+        private set
+    var pixelText by mutableStateOf("")
+        private set
+
+    fun selectPixelImage(uri: Uri) {
+        if (busy) return
+        pixelSource = uri
+        loadPixelView(0)
+    }
+
+    fun loadPixelView(view: Int) {
+        val uri = pixelSource ?: return
+        run("Reading image pixels…") {
+            pixelBitmap = null
+            pixelText = ""
+            val image = withContext(Dispatchers.IO) { ConsentImages.inspectPixels(app, uri, view) }
+            pixelView = view
+            pixelBitmap = image
+            status = ""
+        }
+    }
+
+    fun readPixelText() {
+        val image = pixelBitmap ?: return
+        val selectedView = pixelView
+        run("Running offline Tesseract…") {
+            val text = withContext(Dispatchers.Default) { PixelOcr.recognize(app, image, selectedView == 0) }
+            pixelText = if (text.isBlank()) "OCR found no text in this view." else "OCR transcript\n$text"
+            status = ""
+        }
+    }
+
+    fun clearHistory() {
+        history = ""
+        preferences.edit().remove("history").apply()
+    }
+
+    private fun run(message: String, work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        status = message
+        viewModelScope.launch {
+            try {
+                work()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                status = error.message ?: "Image processing failed"
+            } catch (_: OutOfMemoryError) {
+                status = "Insufficient memory. Select a smaller image."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    override fun onCleared() {
+        cancel()
+        super.onCleared()
+    }
+}

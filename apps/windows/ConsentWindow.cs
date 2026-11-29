@@ -145,7 +145,7 @@ public partial class MainWindow
         bool pixel = method is 3 or 4;
         bool watermark = method is 1 or 2 or 4, signed = method is not (1 or 3);
         bool rasterChanged = maximum || pixel || watermark || cloak != null;
-        bool cloakApplied = false;
+        int? appliedCloak = null;
         if ((pixel || maximum) && (ConsentRecord.Transform(1, input).Length != 0 ||
             ConsentRecord.Transform(4, before.Bytes).Length != 0))
             throw new InvalidOperationException("Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker.");
@@ -153,15 +153,24 @@ public partial class MainWindow
         token.ThrowIfCancellationRequested();
         if (cloak is int mode)
         {
-            var metrics = new double[3];
-            int status = process(expected, before.Width, before.Height, mode,
-                (_, _) => token.IsCancellationRequested ? 0 : 1, metrics);
-            token.ThrowIfCancellationRequested();
-            if (status < 0) throw new InvalidOperationException("AI cloak processing failed.");
-            cloakApplied = metrics[2] > 0;
-            if (!cloakApplied && !maximum)
+            int[] profiles = maximum ? [3, 2, 1, 0] : [mode];
+            foreach (int profile in profiles)
+            {
+                token.ThrowIfCancellationRequested();
+                var metrics = new double[3];
+                int status = process(expected, before.Width, before.Height, profile,
+                    (_, _) => token.IsCancellationRequested ? 0 : 1, metrics);
+                token.ThrowIfCancellationRequested();
+                if (status < 0) throw new InvalidOperationException("AI cloak processing failed.");
+                if (metrics[2] > 0)
+                {
+                    appliedCloak = profile;
+                    break;
+                }
+                before.Bytes.CopyTo(expected, 0);
+            }
+            if (appliedCloak == null && !maximum)
                 throw new InvalidOperationException("No valid AI cloak candidate. Choose Consent Shield Only.");
-            if (!cloakApplied) before.Bytes.CopyTo(expected, 0);
         }
         if (maximum)
         {
@@ -172,7 +181,7 @@ public partial class MainWindow
             pixel = (candidate[0] & 2) != 0;
             visibility = candidate[1];
             expected = candidate[2..];
-            rasterChanged = cloakApplied || pixel || watermark;
+            rasterChanged = appliedCloak != null || pixel || watermark;
         }
         if (pixel && !maximum)
             expected = ConsentRecord.Transform(7, expected, PixelDimensions(before.Width, before.Height, visibility));
@@ -226,8 +235,10 @@ public partial class MainWindow
             string quality = rasterChanged ? $"SSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" :
                 "SSIM 1.00000 · PSNR ∞ (identical decoded pixels)";
             var visibilityName = pixel ? new[] { "Minimal", "Balanced", "Maximum" }[visibility] : "omitted";
+            var cloakName = appliedCloak is int profileUsed
+                ? new[] { "Light", "Balanced", "Strong", "Maximum", "Auto" }[profileUsed] : "no valid candidate";
             var headline = maximum ? $"Maximum Protection\nSigned consent: verified · Pixel notice: {visibilityName} · " +
-                $"Watermark: {(watermark ? "verified" : "omitted")} · AI cloak: {(cloakApplied ? "applied" : "no valid candidate")}\n" +
+                $"Watermark: {(watermark ? "verified" : "omitted")} · AI cloak: {cloakName}\n" +
                 "External AI recognition and compliance have not been verified."
                 : pixel ? "Pixel notice saved and pixels verified. Readability has not been verified for this export."
                 : "Consent restrictions have been embedded and locally verified.";

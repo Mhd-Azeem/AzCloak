@@ -47,9 +47,9 @@ internal object ConsentImages {
             out[i * 4 + 3] = (p ushr 24).toByte()
         }
     }
-    private fun fromRgba(bytes: ByteArray, pixels: IntArray) {
+    private fun fromRgba(bytes: ByteArray, pixels: IntArray, offset: Int = 0) {
         for (i in pixels.indices) {
-            val j = i * 4
+            val j = offset + i * 4
             pixels[i] = ((bytes[j + 3].toInt() and 255) shl 24) or
                 ((bytes[j].toInt() and 255) shl 16) or ((bytes[j + 1].toInt() and 255) shl 8) or
                 (bytes[j + 2].toInt() and 255)
@@ -99,7 +99,7 @@ internal object ConsentImages {
         var watermark = method in 1..2 || method == 4
         val signed = method != 1 && method != 3
         var rasterChanged = maximum || pixel || watermark || cloakMode != null
-        var cloakApplied = false
+        var appliedCloak: Int? = null
         var actualVisibility = visibility
         if (pixel || maximum) require(Engine.consent(1, sourceBytes, empty).isEmpty() && recovered(before).isEmpty()) {
             "Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker."
@@ -107,11 +107,18 @@ internal object ConsentImages {
         val expected = if (rasterChanged) before.clone() else before
         checkpoint()
         if (cloakMode != null) {
-            val stats = Engine.process(expected, width, height, cloakMode) { i, n -> proceed(i, n) }
-            check(stats[3] == 0.0) { "Cancelled." }
-            cloakApplied = stats[2] > 0
-            check(cloakApplied || maximum) { "No valid AI cloak candidate was found. Choose Consent Shield Only to export the restrictions." }
-            if (!cloakApplied) before.copyInto(expected)
+            val profiles = if (maximum) listOf(3, 2, 1, 0) else listOf(cloakMode)
+            for (profile in profiles) {
+                checkpoint()
+                val stats = Engine.process(expected, width, height, profile) { i, n -> proceed(i, n) }
+                check(stats[3] == 0.0) { "Cancelled." }
+                if (stats[2] > 0) {
+                    appliedCloak = profile
+                    break
+                }
+                before.copyInto(expected)
+            }
+            check(appliedCloak != null || maximum) { "No valid AI cloak candidate was found. Choose Consent Shield Only to export the restrictions." }
         }
         if (maximum) {
             checkpoint()
@@ -120,8 +127,8 @@ internal object ConsentImages {
             watermark = candidate[0].toInt() and 1 != 0
             pixel = candidate[0].toInt() and 2 != 0
             actualVisibility = candidate[1].toInt()
-            fromRgba(candidate.copyOfRange(2, candidate.size), expected)
-            rasterChanged = cloakApplied || pixel || watermark
+            fromRgba(candidate, expected, 2)
+            rasterChanged = appliedCloak != null || pixel || watermark
         }
         if (pixel && !maximum) {
             val marked = Engine.consent(7, rgba(expected), dimensions(width, height, visibility))
@@ -191,7 +198,7 @@ internal object ConsentImages {
                 val level = if (pixel) listOf("Minimal", "Balanced", "Maximum")[actualVisibility] else "omitted"
                 "Maximum Protection\nSigned consent: verified · Pixel notice: $level · " +
                     "Watermark: ${if (watermark) "verified" else "omitted"} · " +
-                    "AI cloak: ${if (cloakApplied) "applied" else "no valid candidate"}\n" +
+                    "AI cloak: ${appliedCloak?.let { listOf("Light", "Balanced", "Strong", "Maximum")[it] } ?: "no valid candidate"}\n" +
                     "External AI recognition and compliance have not been verified."
             } else if (pixel) "Pixel notice saved and pixels verified. Readability has not been verified for this export."
                 else "Consent restrictions have been embedded and locally verified."
