@@ -23,7 +23,8 @@ internal object PixelOcr {
         val tess = TessBaseAPI()
         try {
             check(tess.init(root.absolutePath, "eng")) { "Could not initialize offline Tesseract." }
-            tess.setPageSegMode(if (fullPhoto) 11 else 6)
+            tess.setPageSegMode(if (fullPhoto) TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
+                else TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
             tess.setImage(image)
             return tess.getUTF8Text().orEmpty().trim()
         } finally { tess.recycle() }
