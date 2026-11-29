@@ -41,7 +41,8 @@ public partial class MainWindow
         int mask = 0;
         for (int i = 0; i < options.Length; i++)
             if (options[i].IsChecked == true) mask |= 1 << i;
-        if (ConsentUniversal.IsChecked == true) mask = 63;
+        int method = ConsentMethod.SelectedIndex;
+        if (ConsentUniversal.IsChecked == true || method >= 3) mask = 63;
         if (mask == 0) { ConsentStatus.Text = "Select at least one restriction."; return; }
         var dialog = new OpenFolderDialog { Title = "Select Consent Shield export folder" };
         if (dialog.ShowDialog(this) != true) return;
@@ -49,7 +50,7 @@ public partial class MainWindow
         consentCancellation = cancellationSource;
         ConsentRun.IsEnabled = ConsentSelect.IsEnabled = false;
         ConsentCancel.IsEnabled = true;
-        int method = ConsentMethod.SelectedIndex;
+        int visibility = PixelVisibility.SelectedIndex;
         int? cloak = ConsentCombined.IsChecked == true ? Modes.SelectedIndex : null;
         int completed = 0;
         var failures = new List<string>();
@@ -63,7 +64,7 @@ public partial class MainWindow
                 try
                 {
                     var result = await Task.Run(() => ExportConsent(path, dialog.FolderName, mask,
-                        method, cloak, cancellationSource.Token));
+                        method, cloak, visibility, cancellationSource.Token));
                     report = result.Report;
                     History.Items.Insert(0, result.Name);
                     while (History.Items.Count > 50) History.Items.RemoveAt(50);
@@ -133,13 +134,17 @@ public partial class MainWindow
     }
 
     private static (string Name, string Report) ExportConsent(string path, string folder,
-        int mask, int method, int? cloak, CancellationToken token)
+        int mask, int method, int? cloak, int visibility, CancellationToken token)
     {
         var clock = Stopwatch.StartNew();
         var input = ReadConsentFile(path);
         var before = DecodeConsent(input);
         byte[] marker = ConsentRecord.Marker(mask);
-        bool watermark = method != 0, signed = method != 1, rasterChanged = watermark || cloak != null;
+        bool pixel = method >= 3;
+        bool watermark = method is 1 or 2 or 4, signed = method is not (1 or 3);
+        bool rasterChanged = pixel || watermark || cloak != null;
+        if (pixel && ConsentRecord.Transform(1, input).Length != 0)
+            throw new InvalidOperationException("Select the unsigned original. Changing signed pixels would invalidate its consent record.");
         byte[] expected = rasterChanged ? (byte[])before.Bytes.Clone() : before.Bytes;
         token.ThrowIfCancellationRequested();
         if (cloak is int mode)
@@ -151,11 +156,13 @@ public partial class MainWindow
             if (status < 0 || metrics[2] <= 0)
                 throw new InvalidOperationException("No valid AI cloak candidate. Choose Consent Shield Only.");
         }
+        if (pixel)
+            expected = ConsentRecord.Transform(7, expected, PixelDimensions(before.Width, before.Height, visibility));
         if (watermark)
         {
             var marked = ConsentRecord.Transform(3, expected, marker);
             for (int i = 2; i < marked.Length; i += 4)
-                if (Math.Abs(marked[i] - before.Bytes[i]) > 3)
+                if (!pixel && Math.Abs(marked[i] - before.Bytes[i]) > 3)
                     marked[i] = checked((byte)(2 * expected[i] - marked[i]));
             expected = marked;
         }
@@ -183,8 +190,14 @@ public partial class MainWindow
                 !decoded.Bytes.AsSpan().SequenceEqual(expected))
                 throw new InvalidDataException("Export changed resolution or decoded pixels.");
             var fields = new double[17];
-            if (rasterChanged && (verify_pair(before.Bytes, decoded.Bytes, before.Width, before.Height, fields) != 0 ||
-                fields[8] != 1)) throw new InvalidDataException("Final export failed visual quality requirements.");
+            if (rasterChanged)
+            {
+                if (verify_pair(before.Bytes, decoded.Bytes, before.Width, before.Height, fields) != 0)
+                    throw new InvalidDataException("Image quality calculation failed.");
+                bool valid = pixel ? fields[0] >= 0.99 && fields[1] >= 40 && fields[7] == 1 &&
+                    fields[6] + 0.05 >= fields[5] * 0.98 : fields[8] == 1;
+                if (!valid) throw new InvalidDataException("Final export failed visual quality requirements. Try a lower visibility setting.");
+            }
             var recovered = ConsentRecord.Transform(4, decoded.Bytes);
             if (watermark && !recovered.AsSpan().SequenceEqual(marker))
                 throw new InvalidDataException("Watermark did not survive export.");
@@ -194,9 +207,11 @@ public partial class MainWindow
             File.Move(pending, destination);
             string quality = rasterChanged ? $"SSIM {fields[0]:F5} · PSNR {fields[1]:F2} dB" :
                 "SSIM 1.00000 · PSNR ∞ (identical decoded pixels)";
-            return (name, "Consent restrictions have been embedded and locally verified. Compliance by external AI systems has not been tested or guaranteed.\n" +
+            var headline = pixel ? "Pixel notice saved and pixels verified. Readability has not been verified for this export."
+                : "Consent restrictions have been embedded and locally verified.";
+            return (name, headline + "\n" +
                 $"{before.Width} × {before.Height} preserved · {ext[1..].ToUpperInvariant()} · {clock.Elapsed.TotalSeconds:F2} s\n" +
-                quality + "\n" + inspection.Report);
+                quality + (signed || watermark ? "\n" + inspection.Report : ""));
         }
         finally { if (File.Exists(pending)) File.Delete(pending); }
     }

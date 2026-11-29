@@ -18,6 +18,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -57,6 +60,9 @@ class MainActivity : ComponentActivity() {
                 var page by remember { mutableIntStateOf(0) }
                 var originalFraction by remember(model.output) { mutableFloatStateOf(0.5f) }
                 val labels = listOf("Home", "History", "Settings", "Verify", "Consent")
+                val pixelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+                    it?.let(model::selectPixelImage)
+                }
                 val consentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
                     it?.let(model::selectConsent)
                 }
@@ -75,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(bottomBar = {
                     NavigationBar {
                         labels.forEachIndexed { i, label ->
-                            NavigationBarItem(selected = page == i || (page == 5 && i == 4), onClick = { page = i },
+                            NavigationBarItem(selected = page == i || (page in 5..6 && i == 4), onClick = { page = i },
                                 icon = { Text(label.take(1)) }, label = { Text(label) })
                         }
                     }
@@ -183,6 +189,7 @@ class MainActivity : ComponentActivity() {
                                 var mask by remember { mutableIntStateOf(31) }
                                 var universal by remember { mutableStateOf(true) }
                                 var method by remember { mutableIntStateOf(2) }
+                                var pixelVisibility by remember { mutableIntStateOf(1) }
                                 var combined by remember { mutableStateOf(false) }
                                 Text(if (combined) "Combined Protection · uses the Home cloak mode" else "Consent Shield Only")
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -203,7 +210,8 @@ class MainActivity : ComponentActivity() {
                                         Text("Prohibit $restriction")
                                     }
                                 }
-                                listOf("Signed metadata only", "Unsigned watermark only", "Signed metadata and watermark")
+                                listOf("Signed metadata only", "Unsigned watermark only", "Signed metadata and watermark",
+                                    "Pixel Consent only", "Pixel Consent + signed metadata and watermark")
                                     .forEachIndexed { index, label ->
                                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             RadioButton(selected = method == index, enabled = !model.busy,
@@ -211,12 +219,23 @@ class MainActivity : ComponentActivity() {
                                             Text(label)
                                         }
                                     }
+                                if (method >= 3) {
+                                    Text("Pixel Consent · Higher readability can make the notice more visible.")
+                                    listOf("Minimal visibility", "Balanced visibility", "Maximum readability")
+                                        .forEachIndexed { index, label ->
+                                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                RadioButton(selected = pixelVisibility == index, enabled = !model.busy,
+                                                    onClick = { pixelVisibility = index })
+                                                Text(label)
+                                            }
+                                        }
+                                }
                                 OutlinedButton(enabled = !model.busy, onClick = {
                                     consentPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                                 }) { Text("Select image file") }
                                 Text(model.consentSourceLabel)
-                                Button(enabled = !model.busy && model.consentSource != null && (universal || mask > 0),
-                                    onClick = { model.exportConsent(if (universal) 63 else mask, method, combined) }) {
+                                Button(enabled = !model.busy && model.consentSource != null && (method >= 3 || universal || mask > 0),
+                                    onClick = { model.exportConsent(if (universal || method >= 3) 63 else mask, method, combined, pixelVisibility) }) {
                                     Text("Embed, verify and save")
                                 }
                                 if (model.consentActive) OutlinedButton(onClick = model::cancel) { Text("Cancel") }
@@ -231,6 +250,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 HorizontalDivider()
                                 OutlinedButton(onClick = { page = 5 }) { Text("AI Consent Verification") }
+                                OutlinedButton(onClick = { page = 6 }) { Text("Pixel Inspector") }
                                 Text(model.consentReport)
                             }
                             5 -> {
@@ -241,6 +261,47 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("Open image for local verification") }
                                 Text(model.consentReport)
                                 Text("Independent file and pixel detectors are available. External AI detection and compliance have not been tested.")
+                            }
+                            6 -> {
+                                Text("Pixel Inspector", style = MaterialTheme.typography.titleLarge)
+                                OutlinedButton(onClick = { page = 4 }) { Text("Back to AZ AI Consent") }
+                                OutlinedButton(enabled = !model.busy, onClick = {
+                                    pixelPicker.launch(arrayOf("image/*"))
+                                }) { Text("Open photo") }
+                                OutlinedButton(enabled = !model.busy && model.consentSource != null,
+                                    onClick = { model.consentSource?.let(model::selectPixelImage) }) {
+                                    Text("Inspect selected original")
+                                }
+                                OutlinedButton(enabled = !model.busy && model.consentSaved != null,
+                                    onClick = { model.consentSaved?.let(model::selectPixelImage) }) {
+                                    Text("Inspect saved export")
+                                }
+                                if (model.pixelSource != null) {
+                                    listOf("Full image", "Actual pixel crop", "Contrast-enhanced crop").forEachIndexed { i, title ->
+                                        OutlinedButton(enabled = !model.busy && model.pixelView != i,
+                                            onClick = { model.loadPixelView(i) }) { Text(title) }
+                                    }
+                                }
+                                model.pixelBitmap?.let { image ->
+                                    if (model.pixelView == 0) {
+                                        Image(image.asImageBitmap(), "Full image", Modifier.fillMaxWidth().heightIn(max = 340.dp))
+                                    } else {
+                                        var zoom by remember { mutableFloatStateOf(1f) }
+                                        Text("Display zoom · ${zoom.toInt()}×")
+                                        Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1f..4f, steps = 2)
+                                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                            Image(BitmapPainter(image.asImageBitmap(), filterQuality = FilterQuality.None),
+                                                "Actual image pixel crop",
+                                                Modifier.width((image.width * zoom).dp).height((image.height * zoom).dp))
+                                        }
+                                    }
+                                    OutlinedButton(enabled = !model.busy, onClick = model::readPixelText) {
+                                        Text("Run offline OCR on this view")
+                                    }
+                                    Text(model.pixelText)
+                                }
+                                Text("Display zoom does not change the OCR input. Contrast adjustment changes brightness only.")
+                                if (model.consentReport.isNotBlank()) Text(model.consentReport)
                             }
                         }
                         if (model.status.isNotBlank()) Text(model.status)
@@ -523,7 +584,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
         status = ""
     }
 
-    fun exportConsent(mask: Int, method: Int, combined: Boolean) {
+    fun exportConsent(mask: Int, method: Int, combined: Boolean, visibility: Int) {
         val source = consentSource ?: return
         val requested = if (combined) mode else null
         run("Embedding and checking restrictions…") {
@@ -534,7 +595,7 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 val exported = withContext(Dispatchers.IO) {
                     var last = -2
-                    ConsentImages.export(app, source, mask, method, requested) { iteration, limit ->
+                    ConsentImages.export(app, source, mask, method, requested, visibility) { iteration, limit ->
                         if (iteration >= 0 && iteration != last) {
                             last = iteration
                             viewModelScope.launch { status = "Cloaking · iteration $iteration / $limit" }
@@ -552,6 +613,43 @@ class CloakModel(private val app: Application) : AndroidViewModel(app) {
                 preferences.edit().putString("history", history).apply()
                 status = ""
             } finally { consentActive = false }
+        }
+    }
+
+    var pixelSource by mutableStateOf<Uri?>(null)
+        private set
+    var pixelView by mutableIntStateOf(0)
+        private set
+    var pixelBitmap by mutableStateOf<Bitmap?>(null)
+        private set
+    var pixelText by mutableStateOf("")
+        private set
+
+    fun selectPixelImage(uri: Uri) {
+        if (busy) return
+        pixelSource = uri
+        loadPixelView(0)
+    }
+
+    fun loadPixelView(view: Int) {
+        val uri = pixelSource ?: return
+        run("Reading image pixels…") {
+            pixelBitmap = null
+            pixelText = ""
+            val image = withContext(Dispatchers.IO) { ConsentImages.inspectPixels(app, uri, view) }
+            pixelView = view
+            pixelBitmap = image
+            status = ""
+        }
+    }
+
+    fun readPixelText() {
+        val image = pixelBitmap ?: return
+        val selectedView = pixelView
+        run("Running offline Tesseract…") {
+            val text = withContext(Dispatchers.Default) { PixelOcr.recognize(app, image, selectedView == 0) }
+            pixelText = if (text.isBlank()) "OCR found no text in this view." else "OCR transcript\n$text"
+            status = ""
         }
     }
 

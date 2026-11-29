@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Added experimental RGB Pixel Consent with three visibility settings, PNG export and signed combined protection.
+- Added two Pixel Inspectors and independent OCR/durability measurements.
+
 ## 0.5.0
 
 - Added the default universal no-edit policy, signed structured JSON and standard XMP Rights Usage Terms.

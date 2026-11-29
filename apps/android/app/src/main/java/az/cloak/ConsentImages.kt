@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 
 internal object ConsentImages {
@@ -63,7 +64,26 @@ internal object ConsentImages {
         finally { bitmap.recycle() }
     }
 
-    fun export(context: Context, source: Uri, flags: Int, method: Int, cloakMode: Int?,
+    private fun dimensions(width: Int, height: Int, visibility: Int) =
+        ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN).putInt(width).putInt(height)
+            .put(visibility.toByte()).array()
+
+    fun inspectPixels(context: Context, uri: Uri, view: Int): Bitmap {
+        val bitmap = decode(read(context, uri))
+        if (view == 0) return bitmap
+        try {
+            val crop = Engine.consent(if (view == 2) 10 else 8, rgba(pixels(bitmap)),
+                dimensions(bitmap.width, bitmap.height, 0))
+            val header = ByteBuffer.wrap(crop).order(ByteOrder.LITTLE_ENDIAN)
+            val width = header.int
+            val height = header.int
+            val colors = IntArray(width * height)
+            fromRgba(crop.copyOfRange(8, crop.size), colors)
+            return Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888)
+        } finally { bitmap.recycle() }
+    }
+
+    fun export(context: Context, source: Uri, flags: Int, method: Int, cloakMode: Int?, visibility: Int,
                proceed: (Int, Int) -> Boolean): Export {
         require(ConsentRecord.validMask(flags)) { "Select at least one restriction." }
         val started = android.os.SystemClock.elapsedRealtime()
@@ -74,9 +94,13 @@ internal object ConsentImages {
         val height = original.height
         val before = try { pixels(original) } finally { original.recycle() }
         val marker = ConsentRecord.marker(flags)
-        val watermark = method != 0
-        val signed = method != 1
-        val rasterChanged = watermark || cloakMode != null
+        val pixel = method >= 3
+        val watermark = method in 1..2 || method == 4
+        val signed = method != 1 && method != 3
+        val rasterChanged = pixel || watermark || cloakMode != null
+        if (pixel) require(Engine.consent(1, sourceBytes, empty).isEmpty()) {
+            "Select the unsigned original for Pixel Consent. Changing signed pixels would invalidate the existing record."
+        }
         val expected = if (rasterChanged) before.clone() else before
         checkpoint()
         if (cloakMode != null) {
@@ -84,12 +108,16 @@ internal object ConsentImages {
             check(stats[3] == 0.0) { "Cancelled." }
             check(stats[2] > 0) { "No valid AI cloak candidate was found. Choose Consent Shield Only to export the restrictions." }
         }
+        if (pixel) {
+            val marked = Engine.consent(7, rgba(expected), dimensions(width, height, visibility))
+            fromRgba(marked, expected)
+        }
         if (watermark) {
             val raster = rgba(expected)
             val marked = Engine.consent(3, raster, marker)
             for (i in 2 until marked.size step 4) {
                 val originalBlue = before[i / 4] and 255
-                if (kotlin.math.abs((marked[i].toInt() and 255) - originalBlue) > 3)
+                if (!pixel && kotlin.math.abs((marked[i].toInt() and 255) - originalBlue) > 3)
                     marked[i] = (2 * (raster[i].toInt() and 255) - (marked[i].toInt() and 255)).toByte()
             }
             fromRgba(marked, expected)
@@ -128,7 +156,11 @@ internal object ConsentImages {
             } finally { final.recycle() }
             check(outputPixels.contentEquals(expected)) { "Export changed decoded pixels." }
             val quality = if (rasterChanged) Engine.verify(before, outputPixels, width, height) else null
-            check(quality == null || quality[8] == 1.0) { "Final export failed visual quality requirements." }
+            val qualityPassed = quality == null || if (pixel) {
+                quality[0] >= 0.99 && quality[1] >= 40 && quality[7] == 1.0 &&
+                    quality[6] + 0.05 >= quality[5] * 0.98
+            } else quality[8] == 1.0
+            check(qualityPassed) { "Final export failed visual quality requirements. Try a lower visibility setting." }
             val recovered = recovered(outputPixels)
             if (watermark) check(recovered.contentEquals(marker)) { "Watermark did not survive export." }
             val inspection = ConsentRecord.inspect(saved, recovered)
@@ -140,8 +172,11 @@ internal object ConsentImages {
             val fidelity = if (quality == null) "SSIM 1.00000 · PSNR ∞ (identical decoded pixels)"
                 else String.format(Locale.ROOT, "SSIM %.5f · PSNR %.2f dB", quality[0], quality[1])
             val elapsed = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
-            return Export(uri, name, "Consent restrictions have been embedded and locally verified. Compliance by external AI systems has not been tested or guaranteed.\n" +
-                "$width × $height preserved · ${format.uppercase(Locale.ROOT)} · $elapsed s\n$fidelity\n${inspection.report}")
+            val headline = if (pixel) "Pixel notice saved and pixels verified. Readability has not been verified for this export."
+                else "Consent restrictions have been embedded and locally verified."
+            val layers = if (signed || watermark) "\n${inspection.report}" else ""
+            return Export(uri, name, "$headline\n" +
+                "$width × $height preserved · ${format.uppercase(Locale.ROOT)} · $elapsed s\n$fidelity$layers")
         } catch (error: Throwable) {
             resolver.delete(uri, null, null)
             throw error

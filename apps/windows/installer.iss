@@ -1,13 +1,13 @@
 [Setup]
 AppId=az.cloak
 AppName=AZ Cloak
-AppVersion=0.5.0
+AppVersion=0.6.0
 DefaultDirName={localappdata}\Programs\AZ Cloak
 DefaultGroupName=AZ Cloak
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputBaseFilename=AZ-Cloak-0.5.0-Setup
+OutputBaseFilename=AZ-Cloak-0.6.0-Setup
 OutputDir=..\..\artifacts
 Compression=lzma2
 

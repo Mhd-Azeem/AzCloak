@@ -27,6 +27,7 @@ jobs:
       - run: python tests/consent_roundtrip.py build/consent_probe
       - run: python tests/ai_consent_interop.py build/consent_probe
       - run: python tests/consent_consumer.py build/engine_probe
+      - run: python tests/pixel_roundtrip.py build/consent_probe
   android:
     runs-on: ubuntu-latest
     steps:
@@ -46,17 +47,24 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.0.12077973 cmake;3.22.1'
+      - name: Fetch pinned English OCR data
+        run: |
+          mkdir -p apps/android/app/src/main/assets/ocr
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata' -o apps/android/app/src/main/assets/ocr/eng.traineddata
+          echo '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  apps/android/app/src/main/assets/ocr/eng.traineddata' | sha256sum --check
       - run: gradle lintRelease assembleRelease -PprototypeSigning=true
         working-directory: apps/android
       - name: Check APK version and bundled ARM64 engine
         run: |
           apk=apps/android/app/build/outputs/apk/release/app-release.apk
           "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/az-apk-badging
-          grep -F "versionCode='5' versionName='0.5.0'" /tmp/az-apk-badging
+          grep -F "versionCode='6' versionName='0.6.0'" /tmp/az-apk-badging
           unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libazcloak_jni.so
+          unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libtesseract.so
+          unzip -Z1 "$apk" | grep -Fx assets/ocr/eng.traineddata
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-android-0.5.0
+          name: azcloak-android-0.6.0
           path: apps/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
   windows:
@@ -92,7 +100,7 @@ jobs:
           }
           Copy-Item LICENSE artifacts/portable/AZ-Cloak-LICENSE.txt
           Copy-Item models/NOTICE.txt artifacts/portable/AZ-Cloak-Model-NOTICE.txt
-          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.5.0-portable.zip
+          Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/AZ-Cloak-0.6.0-portable.zip
       - shell: pwsh
         run: |
           $compiler = "C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
@@ -101,10 +109,10 @@ jobs:
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
-          name: azcloak-windows-0.5.0
+          name: azcloak-windows-0.6.0
           path: |
-            artifacts/AZ-Cloak-0.5.0-portable.zip
-            artifacts/AZ-Cloak-0.5.0-Setup.exe
+            artifacts/AZ-Cloak-0.6.0-portable.zip
+            artifacts/AZ-Cloak-0.6.0-Setup.exe
           if-no-files-found: error
   prerelease:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -125,13 +133,13 @@ jobs:
           if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
             exit 0
           fi
-          if gh release view v0.5.0 >/dev/null 2>&1; then
+          if gh release view v0.6.0 >/dev/null 2>&1; then
             exit 0
           fi
-          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.5.0-arm64.apk
-          gh release create v0.5.0 --target "$GITHUB_SHA" --prerelease \
-            --title "AZ Cloak 0.5.0 (experimental)" \
-            --notes "Offline AZ AI Consent with signed universal XMP, an open detector and an experimental pixel marker. C2PA credentials are unsupported. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
-            artifacts/AZ-Cloak-0.5.0-arm64.apk \
-            artifacts/AZ-Cloak-0.5.0-portable.zip \
-            artifacts/AZ-Cloak-0.5.0-Setup.exe
+          mv artifacts/app-release.apk artifacts/AZ-Cloak-0.6.0-arm64.apk
+          gh release create v0.6.0 --target "$GITHUB_SHA" --prerelease \
+            --title "AZ Cloak 0.6.0 (experimental)" \
+            --notes "Experimental Pixel Consent microtext, offline inspection and OCR. External detection and compliance remain unverified. C2PA credentials are unsupported. Face, deepfake and cross-model protection remain unverified. The ARM64 APK uses development signing." \
+            artifacts/AZ-Cloak-0.6.0-arm64.apk \
+            artifacts/AZ-Cloak-0.6.0-portable.zip \
+            artifacts/AZ-Cloak-0.6.0-Setup.exe

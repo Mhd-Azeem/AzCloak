@@ -1,0 +1,9 @@
+Pixel Inspector uses Tesseract4Android 4.9.0, Tesseract 5.5.1, and tessdata_fast English 4.1.0, licensed under Apache-2.0.
+https://github.com/adaptech-cz/Tesseract4Android
+https://github.com/tesseract-ocr/tesseract
+https://github.com/tesseract-ocr/tessdata_fast
+
+The OCR binary includes Leptonica (BSD 2-Clause), libpng (PNG Reference Library License) and libjpeg-turbo (IJG, BSD, and zlib licenses).
+https://github.com/DanBloomberg/leptonica/blob/master/leptonica-license.txt
+https://github.com/pnggroup/libpng/blob/libpng16/LICENSE
+https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md

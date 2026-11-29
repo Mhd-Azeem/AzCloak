@@ -66,6 +66,14 @@
               <ComboBoxItem Content="Signed metadata only"/>
               <ComboBoxItem Content="Unsigned watermark only"/>
               <ComboBoxItem Content="Signed metadata and watermark"/>
+              <ComboBoxItem Content="Pixel Consent only"/>
+              <ComboBoxItem Content="Pixel Consent + signed metadata and watermark"/>
+            </ComboBox>
+            <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap" Text="Pixel Consent visibility. Higher readability can make the notice more visible."/>
+            <ComboBox x:Name="PixelVisibility" SelectedIndex="1" Margin="0,4,0,8" AutomationProperties.Name="Pixel Consent visibility">
+              <ComboBoxItem Content="Minimal visibility"/>
+              <ComboBoxItem Content="Balanced visibility"/>
+              <ComboBoxItem Content="Maximum readability"/>
             </ComboBox>
             <WrapPanel>
               <Button x:Name="ConsentRun" Content="Embed, verify and save" Click="RunConsent" IsEnabled="False"/>
@@ -83,6 +91,33 @@
             <TextBlock x:Name="ConsentVerification" Foreground="#F5F7F5" TextWrapping="Wrap"/>
             <TextBlock Margin="0,8,0,0" Foreground="#F5F7F5" TextWrapping="Wrap"
                        Text="Independent file and pixel detectors are available. External AI detection and compliance have not been tested."/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Pixel Inspector">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+          <StackPanel Margin="16">
+            <TextBlock Foreground="#F5F7F5" FontSize="22" Text="Pixel Inspector"/>
+            <WrapPanel>
+              <Button Content="Open photo…" Click="OpenPixel"/>
+              <Button Content="Full image" Click="FullPixels"/>
+              <Button Content="Actual pixel crop" Click="RawPixels"/>
+              <Button Content="Contrast-enhanced crop" Click="EnhancedPixels"/>
+              <Button Content="Compare quality with original…" Click="ComparePixels"/>
+            </WrapPanel>
+            <WrapPanel>
+              <Button Content="Run offline OCR on this view" Click="ReadPixelText"/>
+              <Button Content="Choose Tesseract executable…" Click="ChoosePixelOcr"/>
+              <Button x:Name="StopPixelOcr" Content="Cancel OCR" Click="CancelPixelOcr" IsEnabled="False"/>
+            </WrapPanel>
+            <TextBlock Foreground="#F5F7F5" Text="Display zoom. OCR reads the selected view without display scaling."/>
+            <Slider x:Name="PixelZoom" Minimum="1" Maximum="4" Value="1" Width="240" HorizontalAlignment="Left" AutomationProperties.Name="Display zoom"/>
+            <Image x:Name="PixelImage" HorizontalAlignment="Left" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor">
+              <Image.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding Value, ElementName=PixelZoom}" ScaleY="{Binding Value, ElementName=PixelZoom}"/>
+              </Image.LayoutTransform>
+            </Image>
+            <TextBlock x:Name="PixelReadout" MaxWidth="760" HorizontalAlignment="Left" Foreground="#F5F7F5" TextWrapping="Wrap"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

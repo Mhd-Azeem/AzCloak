@@ -1,5 +1,6 @@
 #include "consent.hpp"
 
+#include "pixel_consent.hpp"
 #include <algorithm>
 #include <array>
 #include <stdexcept>
@@ -293,6 +294,7 @@ Bytes transform(int operation, View input, View options) {
         append(xml, "</rdf:li></rdf:Alt></xmpRights:UsageTerms>");
         return xml;
     }
+    if (operation >= 7 && operation <= 10) return pixelConsent(operation, input, options);
     throw std::invalid_argument("Invalid consent operation");
 }
 }
