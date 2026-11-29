@@ -29,13 +29,15 @@ from az_consent import inspect
 
 result = inspect("photo.png")
 record = result.get("metadata") or {}
-if record.get("signature") == "valid_local_key" and record.get("image_integrity") == "matches":
+if record.get("signature") == "valid_local_key" and record.get("image_integrity") == "matches" and record.get("marker_matches") is not False:
     findings = record.get("consent")
 else:
     findings = None  # callers may also show an unsigned marker as an advisory signal
 ```
 
 C++ consumers can compile [consent.cpp](../engine/core/consent.cpp) and include [consent.hpp](../engine/core/consent.hpp) without app models. Call `az::consent::extractXmp(encoded)` or `az::consent::extractMarker(rgba)`. The first returns raw XMP. The second returns nine bytes (mask followed by eight identifier bytes) or an empty result. This native extraction interface does not authenticate ECDSA itself. The shipping Android JNI `Engine.consent` and exported Windows `consent_transform` expose the same operations. Windows callers release output with `consent_free`.
+
+The [receiving application example](../tools/consent/consumer_example.py) demonstrates an explicit local decision rule. Its test wraps the existing neural cloak engine. The detector prevented the modification callback on a synthetic marked sample, and a separate authorized control invoked it. This is a detector-assisted integration. No model was asked to discover restrictions from pixels on its own.
 
 ## Optional external interoperability test
 

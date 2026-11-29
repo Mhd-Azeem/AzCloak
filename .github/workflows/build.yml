@@ -26,6 +26,7 @@ jobs:
       - run: python benchmarks/roundtrip.py build/engine_probe
       - run: python tests/consent_roundtrip.py build/consent_probe
       - run: python tests/ai_consent_interop.py build/consent_probe
+      - run: python tests/consent_consumer.py build/engine_probe
   android:
     runs-on: ubuntu-latest
     steps:

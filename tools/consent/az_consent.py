@@ -25,6 +25,15 @@ POLICY = {
 }
 
 
+def _legacy_declaration(mask):
+    labels = ("AI image editing", "face swapping", "deepfake generation",
+              "AI model training", "unauthorized manipulation")
+    terms = [label for n, label in enumerate(labels) if mask & (1 << n)]
+    selection = terms[0] if len(terms) == 1 else ", ".join(terms[:-1]) + " and " + terms[-1]
+    return ("This image contains a digital consent restriction. The issuer prohibits "
+            + selection + " without explicit permission.")
+
+
 def marker_from_rgba(rgba: bytes) -> dict | None:
     """Return an unsigned marker from a straight, row-major RGBA8 raster."""
     count = len(rgba) // 4
@@ -112,6 +121,8 @@ def _metadata(encoded, packet, format_name, marker):
             if policy != POLICY or rights != expected_declaration or result["declaration"] != rights:
                 raise ValueError("Consent declaration or policy mirror is altered")
             result["consent"] = dict(POLICY)
+        elif result["declaration"] != _legacy_declaration(mask):
+            raise ValueError("Legacy consent declaration is altered")
         result.update(record_version=int(version), restriction_id=rid, mask=mask,
                       issuer_key_id=issuer, creation_timestamp=created, application_version=app,
                       marker_matches=(marker is not None and marker["restriction_id"] == rid and marker["mask"] == mask)
@@ -122,6 +133,7 @@ def _metadata(encoded, packet, format_name, marker):
         result["image_integrity"] = ("matches" if
             sha256(_exact_asset(encoded, packet, format_name)).hexdigest() == binding else "modified")
         try:
+            from cryptography.exceptions import InvalidSignature
             from cryptography.hazmat.primitives import hashes, serialization
             from cryptography.hazmat.primitives.asymmetric import ec
         except ImportError:
@@ -131,14 +143,9 @@ def _metadata(encoded, packet, format_name, marker):
             raise ValueError("Unsupported signature key")
         try:
             key.verify(base64.b64decode(field("Signature"), validate=True), payload, ec.ECDSA(hashes.SHA256()))
-        except ValueError:
-            raise
-        except Exception as error:
-            from cryptography.exceptions import InvalidSignature
-            if isinstance(error, InvalidSignature):
-                result["signature"] = "invalid"
-                return result
-            raise
+        except InvalidSignature:
+            result["signature"] = "invalid"
+            return result
         result["signature"] = "valid_local_key"
         return result
     except (ValueError, TypeError, KeyError, UnicodeError) as error:
@@ -149,9 +156,10 @@ def _metadata(encoded, packet, format_name, marker):
 def inspect(path: str | Path) -> dict:
     """Inspect a local file. Missing metadata never confers permission."""
     file = Path(path)
-    if file.stat().st_size > 64 * 1024 * 1024:
+    with file.open("rb") as source:
+        encoded = source.read(64 * 1024 * 1024 + 1)
+    if len(encoded) > 64 * 1024 * 1024:
         raise ValueError("File exceeds 64 MiB")
-    encoded = file.read_bytes()
     with Image.open(io.BytesIO(encoded)) as image:
         if image.format not in ("PNG", "JPEG", "WEBP") or image.width * image.height > 16_000_000:
             raise ValueError("Unsupported image format or size")
