@@ -65,7 +65,7 @@ internal object ConsentImages {
 
     fun export(context: Context, source: Uri, flags: Int, method: Int, cloakMode: Int?,
                proceed: (Int, Int) -> Boolean): Export {
-        require(flags in 1..31) { "Select at least one restriction." }
+        require(ConsentRecord.validMask(flags)) { "Select at least one restriction." }
         val started = android.os.SystemClock.elapsedRealtime()
         fun checkpoint() { check(proceed(-1, 0)) { "Cancelled." } }
         val sourceBytes = read(context, source)

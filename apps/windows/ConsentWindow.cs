@@ -41,6 +41,7 @@ public partial class MainWindow
         int mask = 0;
         for (int i = 0; i < options.Length; i++)
             if (options[i].IsChecked == true) mask |= 1 << i;
+        if (ConsentUniversal.IsChecked == true) mask = 63;
         if (mask == 0) { ConsentStatus.Text = "Select at least one restriction."; return; }
         var dialog = new OpenFolderDialog { Title = "Select Consent Shield export folder" };
         if (dialog.ShowDialog(this) != true) return;
@@ -93,17 +94,17 @@ public partial class MainWindow
         var dialog = new OpenFileDialog { Filter = ImageFilter, Title = "Open image for consent verification" };
         if (dialog.ShowDialog(this) != true) return;
         button.IsEnabled = false;
-        ConsentStatus.Text = "Reading consent restrictions…";
+        ConsentVerification.Text = "Reading consent restrictions…";
         try
         {
-            ConsentStatus.Text = await Task.Run(() =>
+            ConsentVerification.Text = await Task.Run(() =>
             {
                 var bytes = ReadConsentFile(dialog.FileName);
                 var decoded = DecodeConsent(bytes);
                 return ConsentRecord.Inspect(bytes, ConsentRecord.Transform(4, decoded.Bytes)).Report;
             });
         }
-        catch (Exception error) { ConsentStatus.Text = error.Message; }
+        catch (Exception error) { ConsentVerification.Text = error.Message; }
         finally { button.IsEnabled = true; }
     }
 

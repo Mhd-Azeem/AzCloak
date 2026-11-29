@@ -56,7 +56,7 @@ def main(probe):
             transform(2, raw[:20], xml, accept=False)
 
         raw = original.tobytes()
-        for flags in (1, 2, 4, 8, 16, 31):
+        for flags in (1, 2, 4, 8, 16, 31, 63):
             marker = bytes([flags]) + b"AZC-v0.4"
             marked = transform(3, raw, marker)
             assert transform(4, marked) == marker

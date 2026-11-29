@@ -1,0 +1,13 @@
+transformation,xmp_recovered,watermark_recovered
+original_export,True,True
+metadata_removed,False,True
+png_reencode,False,True
+jpeg_80,False,False
+webp_lossless,False,True
+webp_lossy,False,False
+resize_half,False,False
+screenshot_simulation,False,False
+minor_crop,False,False
+brightness_3_percent,False,False
+contrast_3_percent,False,False
+social_simulation,False,False

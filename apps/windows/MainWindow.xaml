@@ -48,12 +48,14 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
-      <TabItem Header="Consent Shield">
+      <TabItem Header="AI Consent">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="16" AllowDrop="True" Drop="DropConsent">
-            <TextBlock Foreground="#F5F7F5" FontSize="22" Text="AZ Consent Shield"/>
+            <TextBlock Foreground="#F5F7F5" FontSize="22" Text="AZ AI Consent"/>
             <Button x:Name="ConsentSelect" Margin="0,8,0,4" Content="Select images" Click="SelectConsent"/>
             <TextBlock x:Name="ConsentFiles" Foreground="#F5F7F5" Text="Select or drop image files"/>
+            <CheckBox x:Name="ConsentUniversal" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit all AI image editing"/>
+            <TextBlock Foreground="#F5F7F5" TextWrapping="Wrap" Text="Applies to the entire image and includes AI training. Turn off to select individual restrictions."/>
             <CheckBox x:Name="ConsentEdit" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit AI image editing"/>
             <CheckBox x:Name="ConsentSwap" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit face swapping"/>
             <CheckBox x:Name="ConsentDeepfake" Foreground="#F5F7F5" IsChecked="True" Content="Prohibit deepfake generation"/>
@@ -68,9 +70,19 @@
             <WrapPanel>
               <Button x:Name="ConsentRun" Content="Embed, verify and save" Click="RunConsent" IsEnabled="False"/>
               <Button x:Name="ConsentCancel" Content="Cancel" Click="CancelConsent" IsEnabled="False"/>
-              <Button Content="Verify Consent…" Click="VerifyConsent"/>
             </WrapPanel>
             <TextBlock x:Name="ConsentStatus" Margin="0,10,0,0" Foreground="#F5F7F5" TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Verify Consent">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="16">
+            <TextBlock Foreground="#F5F7F5" FontSize="22" Text="AI Consent Verification"/>
+            <Button Content="Open image for local verification…" Click="VerifyConsent"/>
+            <TextBlock x:Name="ConsentVerification" Foreground="#F5F7F5" TextWrapping="Wrap"/>
+            <TextBlock Margin="0,8,0,0" Foreground="#F5F7F5" TextWrapping="Wrap"
+                       Text="Independent file and pixel detectors are available. External AI detection and compliance have not been tested."/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

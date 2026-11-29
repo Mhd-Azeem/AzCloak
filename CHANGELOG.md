@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Added the default universal no-edit policy, signed structured JSON and standard XMP Rights Usage Terms.
+- Added versioned universal pixel markers, an independent Python detector, and public synthetic examples.
+
 ## 0.4.0
 
 - Added offline Consent Shield flags, signed XMP, experimental pixel marker, and export verification.

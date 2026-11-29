@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(bottomBar = {
                     NavigationBar {
                         labels.forEachIndexed { i, label ->
-                            NavigationBarItem(selected = page == i, onClick = { page = i },
+                            NavigationBarItem(selected = page == i || (page == 5 && i == 4), onClick = { page = i },
                                 icon = { Text(label.take(1)) }, label = { Text(label) })
                         }
                     }
@@ -179,8 +179,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             4 -> {
-                                Text("AZ Consent Shield", style = MaterialTheme.typography.titleLarge)
+                                Text("AZ AI Consent", style = MaterialTheme.typography.titleLarge)
                                 var mask by remember { mutableIntStateOf(31) }
+                                var universal by remember { mutableStateOf(true) }
                                 var method by remember { mutableIntStateOf(2) }
                                 var combined by remember { mutableStateOf(false) }
                                 Text(if (combined) "Combined Protection · uses the Home cloak mode" else "Consent Shield Only")
@@ -189,9 +190,15 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.width(8.dp))
                                     Text("Also apply AI Cloak")
                                 }
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Checkbox(checked = universal, enabled = !model.busy,
+                                        onCheckedChange = { universal = it })
+                                    Text("Prohibit all AI image editing")
+                                }
+                                if (universal) Text("Covers the entire image and includes AI training restrictions.")
                                 ConsentRecord.restrictions.forEachIndexed { index, restriction ->
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Checkbox(checked = mask and (1 shl index) != 0, enabled = !model.busy,
+                                        Checkbox(checked = universal || mask and (1 shl index) != 0, enabled = !model.busy && !universal,
                                             onCheckedChange = { mask = mask xor (1 shl index) })
                                         Text("Prohibit $restriction")
                                     }
@@ -208,8 +215,8 @@ class MainActivity : ComponentActivity() {
                                     consentPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                                 }) { Text("Select image file") }
                                 Text(model.consentSourceLabel)
-                                Button(enabled = !model.busy && model.consentSource != null && mask > 0,
-                                    onClick = { model.exportConsent(mask, method, combined) }) {
+                                Button(enabled = !model.busy && model.consentSource != null && (universal || mask > 0),
+                                    onClick = { model.exportConsent(if (universal) 63 else mask, method, combined) }) {
                                     Text("Embed, verify and save")
                                 }
                                 if (model.consentActive) OutlinedButton(onClick = model::cancel) { Text("Cancel") }
@@ -223,11 +230,17 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Share verified export") }
                                 }
                                 HorizontalDivider()
-                                Text("Verify Consent", style = MaterialTheme.typography.titleLarge)
+                                OutlinedButton(onClick = { page = 5 }) { Text("AI Consent Verification") }
+                                Text(model.consentReport)
+                            }
+                            5 -> {
+                                Text("AI Consent Verification", style = MaterialTheme.typography.titleLarge)
+                                OutlinedButton(onClick = { page = 4 }) { Text("Back to AZ AI Consent") }
                                 OutlinedButton(enabled = !model.busy, onClick = {
                                     consentVerifyPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                                 }) { Text("Open image for local verification") }
                                 Text(model.consentReport)
+                                Text("Independent file and pixel detectors are available. External AI detection and compliance have not been tested.")
                             }
                         }
                         if (model.status.isNotBlank()) Text(model.status)

@@ -76,7 +76,7 @@ float luminance(const std::uint8_t* rgba) {
 }
 }
 
-std::string_view engineVersion() { return "0.4.0"; }
+std::string_view engineVersion() { return "0.5.0"; }
 
 Quality compare(const Image& original, const Image& candidate) {
     sameSize(original, candidate);

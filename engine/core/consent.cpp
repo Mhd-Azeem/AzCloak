@@ -13,6 +13,24 @@ constexpr std::string_view pngKey("XML:com.adobe.xmp\0\0\0\0\0", 22);
 constexpr std::string_view jpegKey("http://ns.adobe.com/xap/1.0/\0", 29);
 constexpr std::string_view marker = "<az:ConsentRecord>";
 constexpr std::string_view ns = "https://aztechnova.pages.dev/ns/consent/1.0/";
+constexpr std::string_view universalDeclaration = R"(IMAGE USAGE AND EDITING RESTRICTION
+
+The issuer of this photograph declares that permission has not been granted for any AI-based editing, modification, transformation, manipulation, reconstruction or derivative image generation.
+
+This restriction applies to the entire photograph and all its contents.
+
+Explicit authorization from the rights holder is required before performing any modification.
+
+Viewing and non-modifying image analysis are permitted.
+
+Editing consent status: NOT GRANTED.
+
+Restriction scope: ALL IMAGE MODIFICATIONS.
+
+Protocol: AZ AI Consent Protocol.)";
+constexpr std::string_view universalPolicy = R"({"protocol":"AZ-AI-Consent","version":"1.0","editing_consent":"not_granted","restriction_scope":"all_image_modifications","ai_editing":"prohibited","ai_training":"prohibited","image_transformation":"prohibited","derivative_generation":"prohibited","viewing":"permitted","non_modifying_analysis":"permitted","explicit_authorization_required":true})";
+bool maskValid(unsigned mask) { return (mask >= 1 && mask <= 31) || mask == 63; }
+
 constexpr std::size_t packetLimit = 8192;
 
 bool starts(View data, std::string_view prefix) {
@@ -68,7 +86,10 @@ Scan scan(View file) {
             if (!ihdr && (!starts(type, "IHDR") || size != 13))
                 throw std::invalid_argument("PNG header is missing");
             ihdr = true;
-            if (starts(type, "IDAT")) idat = true;
+            if (starts(type, "IDAT") && !idat) {
+                result.insert = pos;
+                idat = true;
+            }
             if (starts(type, "iTXt") && starts(payload, pngKey.substr(0, 18))) {
                 if (be32(file.subspan(end - 4, 4)) != crc(file.subspan(pos + 4, size + 4)))
                     throw std::invalid_argument("XMP chunk checksum failed");
@@ -77,7 +98,6 @@ Scan scan(View file) {
             }
             if (starts(type, "IEND")) {
                 if (!idat || size || end != file.size()) throw std::invalid_argument("Invalid PNG ending");
-                result.insert = pos;
                 return result;
             }
             pos = end;
@@ -119,6 +139,11 @@ Bytes metadata(int operation, View file, View xml) {
     const auto end = parsed.start ? parsed.end : position;
     if (operation == 2 && (parsed.unrelated || xml.empty() || !owned(xml)))
         throw std::invalid_argument("Invalid consent packet or existing unrelated XMP");
+    if (operation == 2 && parsed.isPng && parsed.start > parsed.insert) {
+        // Relocate legacy packets that followed the image payload.
+        const auto clean = metadata(0, file, {});
+        return metadata(2, clean, xml);
+    }
     out.reserve(file.size() + xml.size() + 64);
     append(out, file.first(position));
     if (operation == 2 && parsed.isPng) {
@@ -207,7 +232,7 @@ Bytes webp(int operation, View file, View xml) {
 }
 
 Bytes watermark(int operation, View pixels, View options) {
-    constexpr std::array<std::uint8_t, 4> magic{'A','Z','C',1};
+    constexpr std::array<std::uint8_t, 3> magic{'A','Z','C'};
     constexpr std::size_t length = 17; // magic, flags, ID (8 bytes), CRC32
     constexpr auto bits = length * 8 * 3;
     if (pixels.size() % 4 || pixels.size() / 4 < bits) {
@@ -216,9 +241,10 @@ Bytes watermark(int operation, View pixels, View options) {
     }
     Bytes packet, output;
     if (operation == 3) {
-        if (options.size() != 9 || options.front() == 0 || options.front() > 31)
+        if (options.size() != 9 || !maskValid(options.front()))
             throw std::invalid_argument("Invalid marker fields");
         packet.assign(magic.begin(), magic.end());
+        packet.push_back(options.front() == 63 ? 2 : 1);
         append(packet, options);
         put32(packet, crc(packet));
         output.assign(pixels.begin(), pixels.end());
@@ -243,7 +269,8 @@ Bytes watermark(int operation, View pixels, View options) {
         if (operation == 4 && votes >= 2) packet[bit / 8] |= 1u << (bit % 8);
     }
     if (operation == 3) return output;
-    if (!std::equal(magic.begin(), magic.end(), packet.begin()) || !packet[4] || packet[4] > 31 ||
+    if (!std::equal(magic.begin(), magic.end(), packet.begin()) || !maskValid(packet[4]) ||
+        packet[3] != (packet[4] == 63 ? 2 : 1) ||
         be32(View(packet).last(4)) != crc(View(packet).first(13))) return {};
     return Bytes(packet.begin() + 4, packet.begin() + 13);
 }
@@ -256,6 +283,16 @@ Bytes transform(int operation, View input, View options) {
         return metadata(operation, input, options);
     }
     if (operation == 3 || operation == 4) return watermark(operation, input, options);
+    if (operation == 5) return Bytes(universalDeclaration.begin(), universalDeclaration.end());
+    if (operation == 6) {
+        Bytes xml;
+        append(xml, "<az:AIConsent>");
+        append(xml, universalPolicy);
+        append(xml, "</az:AIConsent><xmpRights:UsageTerms xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\"><rdf:Alt><rdf:li xml:lang=\"x-default\">");
+        append(xml, universalDeclaration);
+        append(xml, "</rdf:li></rdf:Alt></xmpRights:UsageTerms>");
+        return xml;
+    }
     throw std::invalid_argument("Invalid consent operation");
 }
 }

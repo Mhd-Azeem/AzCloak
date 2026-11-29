@@ -28,9 +28,12 @@ internal object ConsentRecord {
         bytes.forEach { b -> append(hex[b.toInt() shr 4 and 15]); append(hex[b.toInt() and 15]) }
     }
     private fun hash(bytes: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+    fun validMask(mask: Int) = mask in 1..31 || mask == 63
+    private fun protocol(mask: Int) = if (mask == 63) "2" else "1"
     fun marker(flags: Int) = byteArrayOf(flags.toByte()) + ByteArray(8).also(SecureRandom()::nextBytes)
     fun flags(mask: Int) = restrictions.filterIndexed { index, _ -> mask and (1 shl index) != 0 }
     private fun declaration(mask: Int): String {
+        if (mask == 63) return Engine.consent(5, empty, empty).decodeToString()
         val selected = flags(mask).map { if (it.startsWith("AI model training")) "AI model training" else it }
         val terms = if (selected.size == 1) selected.first() else
             selected.dropLast(1).joinToString(", ") + " and " + selected.last()
@@ -39,10 +42,11 @@ internal object ConsentRecord {
     private fun packet(fields: List<String>, signature: String): String =
         "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
         "<rdf:Description rdf:about=\"\" xmlns:az=\"$namespace\">" +
-        "<az:Protocol>1</az:Protocol><az:Identifier>${fields[1]}</az:Identifier>" +
+        "<az:Protocol>${fields[0]}</az:Protocol><az:Identifier>${fields[1]}</az:Identifier>" +
         "<az:Restrictions>${fields[2]}</az:Restrictions><az:Created>${fields[3]}</az:Created>" +
         "<az:Issuer>${fields[4]}</az:Issuer><az:Application>${fields[5]}</az:Application>" +
         "<az:Declaration>${declaration(fields[2].toInt())}</az:Declaration>" +
+        (if (fields[0] == "2") Engine.consent(6, empty, empty).decodeToString() else "") +
         "<az:Algorithm>ECDSA-P256-SHA256</az:Algorithm><az:ImageDigest>${fields[6]}</az:ImageDigest>" +
         "<az:ConsentRecord>${encode(fields.joinToString("\n").encodeToByteArray())}</az:ConsentRecord>" +
         "<az:Signature>$signature</az:Signature></rdf:Description></rdf:RDF></x:xmpmeta>"
@@ -65,8 +69,8 @@ internal object ConsentRecord {
         val canonical = Engine.consent(0, image, empty)
         val key = signingKey()
         val publicKey = key.certificate.publicKey.encoded
-        val fields = listOf("1", hex(marker.copyOfRange(1, 9)), marker[0].toString(),
-            Instant.ofEpochSecond(Instant.now().epochSecond).toString(), hash(publicKey), "0.4.0",
+        val fields = listOf(protocol(marker[0].toInt()), hex(marker.copyOfRange(1, 9)), marker[0].toString(),
+            Instant.ofEpochSecond(Instant.now().epochSecond).toString(), hash(publicKey), "0.5.0",
             hash(canonical), encode(publicKey), if (watermarked) "1" else "0")
         val signature = Signature.getInstance("SHA256withECDSA").run {
             initSign(key.privateKey)
@@ -79,8 +83,10 @@ internal object ConsentRecord {
     data class Inspection(val valid: Boolean, val report: String)
 
     fun inspect(image: ByteArray, recovered: ByteArray): Inspection {
-        val waterStatus = if (recovered.size == 9) "Watermark detected, protocol 1. Marker ID: " +
-            hex(recovered.copyOfRange(1, 9)) + "\n" + flags(recovered[0].toInt()).joinToString("\n")
+        val waterStatus = if (recovered.size == 9) "Watermark detected, format ${protocol(recovered[0].toInt())}. Marker ID: " +
+            hex(recovered.copyOfRange(1, 9)) + "\n" + (if (recovered[0].toInt() == 63)
+                "Editing consent: NOT GRANTED · all image modifications · AI training prohibited · explicit authorization required"
+             else flags(recovered[0].toInt()).joinToString("\n"))
             else "Watermark not detected"
         val xml = try { Engine.consent(1, image, empty).decodeToString() }
                   catch (_: IllegalArgumentException) {
@@ -94,8 +100,8 @@ internal object ConsentRecord {
                 .find(xml)).groupValues[1]
             val payload = decode(read("ConsentRecord"))
             val fields = payload.decodeToString().split("\n")
-            require(fields.size == 9 && fields[0] == "1" && fields[1].matches(Regex("[0-9a-f]{16}")) &&
-                fields[2].toInt() in 1..31 && fields[8] in listOf("0", "1"))
+            require(fields.size == 9 && fields[0] == protocol(fields[2].toInt()) && fields[1].matches(Regex("[0-9a-f]{16}")) &&
+                validMask(fields[2].toInt()) && fields[8] in listOf("0", "1"))
             Instant.parse(fields[3])
             val publicKey = decode(fields[7])
             val signature = read("Signature")
@@ -110,7 +116,7 @@ internal object ConsentRecord {
             val markerValid = fields[8] == "0" || (recovered.size == 9 &&
                 recovered[0].toString() == fields[2] && hex(recovered.copyOfRange(1, 9)) == fields[1])
             Inspection(valid && unchanged && markerValid,
-                "Restriction detected · XMP found\nID ${fields[1]} · protocol 1 · app ${fields[5]}\n" +
+                "Restriction detected · XMP found\nID ${fields[1]} · record ${fields[0]} · app ${fields[5]}\n" +
                 "${fields[3]}\nIssuer key ${fields[4]}\n" + declaration(fields[2].toInt()) + "\n" +
                 (if (valid) "Signature valid · local signing key" else "Signature invalid") + "\n" +
                 (if (unchanged) "Image content matches" else "Content modified") + "\n" + waterStatus +
