@@ -51,7 +51,8 @@ def run(probe):
         assert len(combined[2:]) == len(before)
         assert native(4, combined[2:]) == marker
         tight = bytes([120, 120, 120, 255]) * 312 * 104
-        assert maximum(tight, 312, 104)[:2] == bytes([3, 0])
+        tight_result = maximum(tight, 312, 104)
+        assert tight_result[0] == 3 and tight_result[1] == 0
         tiny = bytes([105, 120, 135, 255]) * 24 * 24
         marked_only = maximum(tiny, 24, 24)
         assert marked_only[:2] == bytes([1, 255])

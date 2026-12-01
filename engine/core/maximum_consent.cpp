@@ -55,19 +55,28 @@ Bytes maximumConsent(std::span<const std::uint8_t> base, std::span<const std::ui
     };
     // Prefer more layers, then stronger microtext, on the chosen cloak raster.
     int bestVisibility = -1;
-    Bytes pixelOnly;
+    Bytes pixelOnly, combinedFallback;
+    int fallbackVisibility = -1;
     for (int level = 2; level >= 0; --level) {
         dimensions[8] = static_cast<std::uint8_t>(level);
         Bytes pixel;
         try { pixel = pixelConsent(7, base, dimensions); }
         catch (const std::invalid_argument&) { break; }
         auto combined = attachMarker(pixel);
-        if (!combined.empty() && withinQuality(combined)) return pack(std::move(combined), 3, level);
+        if (!combined.empty() && withinQuality(combined)) {
+            auto packed = pack(combined, 3, level);
+            if (packed[0] & 4) return packed;
+            if (combinedFallback.empty()) {
+                combinedFallback = std::move(packed);
+                fallbackVisibility = level;
+            }
+        }
         if (pixelOnly.empty() && withinQuality(pixel)) {
             pixelOnly = std::move(pixel);
             bestVisibility = level;
         }
     }
+    if (fallbackVisibility >= 0) return combinedFallback;
     if (!pixelOnly.empty()) return pack(std::move(pixelOnly), 2, bestVisibility);
     auto marked = attachMarker(base);
     if (!marked.empty() && withinQuality(marked)) return pack(std::move(marked), 1, 255);

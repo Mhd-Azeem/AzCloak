@@ -104,7 +104,7 @@ Bytes pixelConsent(int operation, View input, View options) {
         const int scale = std::min(width / (units + 12), height / 30);
         if (scale < 2) throw std::invalid_argument("Optical consent requires a larger image");
         const int x0 = (width - units * scale) / 2;
-        const int amount = std::array<int, 3>{6, 10, 16}[options[8]];
+        const int amount = std::array<int, 3>{4, 8, 16}[options[8]];
         Bytes output(input.begin(), input.end());
         for (int y0 : {height / 5, height * 4 / 5 - 7 * scale}) {
             std::uint64_t sum = 0, count = 0;
