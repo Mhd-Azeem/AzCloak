@@ -98,7 +98,7 @@ internal static class ConsentRecord
         byte[] publicKey = signer.ExportSubjectPublicKeyInfo();
         string[] fields = [Protocol(marker[0]), Hex(marker.AsSpan(1)), marker[0].ToString(CultureInfo.InvariantCulture),
             DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-            Hash(publicKey), "0.7.0", Hash(canonical), Convert.ToBase64String(publicKey),
+            Hash(publicKey), "0.8.0", Hash(canonical), Convert.ToBase64String(publicKey),
             watermarked ? "1" : "0"];
         var signature = Convert.ToBase64String(signer.SignData(
             Encoding.UTF8.GetBytes(string.Join('\n', fields)), HashAlgorithmName.SHA256, Der));

@@ -146,6 +146,7 @@ public partial class MainWindow
         bool watermark = method is 1 or 2 or 4, signed = method is not (1 or 3);
         bool rasterChanged = maximum || pixel || watermark || cloak != null;
         int? appliedCloak = null;
+        bool optical = false;
         if ((pixel || maximum) && (ConsentRecord.Transform(1, input).Length != 0 ||
             ConsentRecord.Transform(4, before.Bytes).Length != 0))
             throw new InvalidOperationException("Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker.");
@@ -177,11 +178,12 @@ public partial class MainWindow
             token.ThrowIfCancellationRequested();
             byte[] options = [.. PixelDimensions(before.Width, before.Height, 2), .. marker, .. before.Bytes];
             var candidate = ConsentRecord.Transform(11, expected, options);
+            optical = (candidate[0] & 4) != 0;
             watermark = (candidate[0] & 1) != 0;
             pixel = (candidate[0] & 2) != 0;
             visibility = candidate[1];
             expected = candidate[2..];
-            rasterChanged = appliedCloak != null || pixel || watermark;
+            rasterChanged = appliedCloak != null || pixel || watermark || optical;
         }
         if (pixel && !maximum)
             expected = ConsentRecord.Transform(7, expected, PixelDimensions(before.Width, before.Height, visibility));
@@ -238,6 +240,7 @@ public partial class MainWindow
             var cloakName = appliedCloak is int profileUsed
                 ? new[] { "Light", "Balanced", "Strong", "Maximum", "Auto" }[profileUsed] : "no valid candidate";
             var headline = maximum ? $"Maximum Protection\nSigned consent: verified · Pixel notice: {visibilityName} · " +
+                $"Optical consent: {(optical ? "applied" : "omitted")} · " +
                 $"Watermark: {(watermark ? "verified" : "omitted")} · AI cloak: {cloakName}\n" +
                 "External AI recognition and compliance have not been verified."
                 : pixel ? "Pixel notice saved and pixels verified. Readability has not been verified for this export."

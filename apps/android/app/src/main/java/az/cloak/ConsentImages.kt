@@ -101,6 +101,7 @@ internal object ConsentImages {
         var rasterChanged = maximum || pixel || watermark || cloakMode != null
         var appliedCloak: Int? = null
         var actualVisibility = visibility
+        var optical = false
         if (pixel || maximum) require(Engine.consent(1, sourceBytes, empty).isEmpty() && recovered(before).isEmpty()) {
             "Select the original without AZ Consent. Pixel changes could invalidate its existing signature or marker."
         }
@@ -124,11 +125,12 @@ internal object ConsentImages {
             checkpoint()
             val options = dimensions(width, height, 2) + marker + rgba(before)
             val candidate = Engine.consent(11, rgba(expected), options)
+            optical = candidate[0].toInt() and 4 != 0
             watermark = candidate[0].toInt() and 1 != 0
             pixel = candidate[0].toInt() and 2 != 0
             actualVisibility = candidate[1].toInt()
             fromRgba(candidate, expected, 2)
-            rasterChanged = appliedCloak != null || pixel || watermark
+            rasterChanged = appliedCloak != null || pixel || watermark || optical
         }
         if (pixel && !maximum) {
             val marked = Engine.consent(7, rgba(expected), dimensions(width, height, visibility))
@@ -197,6 +199,7 @@ internal object ConsentImages {
             val headline = if (maximum) {
                 val level = if (pixel) listOf("Minimal", "Balanced", "Maximum")[actualVisibility] else "omitted"
                 "Maximum Protection\nSigned consent: verified · Pixel notice: $level · " +
+                    "Optical consent: ${if (optical) "applied" else "omitted"} · " +
                     "Watermark: ${if (watermark) "verified" else "omitted"} · " +
                     "AI cloak: ${appliedCloak?.let { listOf("Light", "Balanced", "Strong", "Maximum")[it] } ?: "no valid candidate"}\n" +
                     "External AI recognition and compliance have not been verified."

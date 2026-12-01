@@ -46,7 +46,8 @@ def run(probe):
         def maximum(data, width, height):
             return native(11, data, struct.pack("<IIB", width, height, 2) + marker + data)
         combined = maximum(before, width, height)
-        assert combined[0] == 3 and combined[1] in range(3)
+        assert combined[0] & 3 == 3 and combined[1] in range(3)
+        assert combined[0] & 4, 'Optical layer missing on opaque fixture'
         assert len(combined[2:]) == len(before)
         assert native(4, combined[2:]) == marker
         tight = bytes([120, 120, 120, 255]) * 312 * 104
@@ -60,7 +61,7 @@ def run(probe):
         no_marker = bytearray(before)
         for i in range(width * height // 408):
             no_marker[i * 4 + 3] = 0
-        assert maximum(no_marker, width, height)[0] == 2
+        assert maximum(no_marker, width, height)[0] & 3 == 2
         print("Maximum Protection: combined, marker-only, pixel-only and no-raster-layer paths passed.")
         print("Pixel Consent: all visibility bounds, dimensions, alpha, PNG, crop and legacy watermark passed.")
 

@@ -98,6 +98,35 @@ Bytes pixelConsent(int operation, View input, View options) {
     if (w > 32768 || h > 32768 || std::uint64_t(w) * h * 4 != input.size() ||
         input.size() / 4 > 32'000'000) throw std::invalid_argument("Invalid RGBA dimensions");
     const int width = static_cast<int>(w), height = static_cast<int>(h);
+    if (operation == 12) {
+        constexpr std::string_view label = "AI EDITING NOT AUTHORIZED";
+        const int units = static_cast<int>(label.size()) * 6 - 1;
+        const int scale = std::min(width / (units + 12), height / 30);
+        if (scale < 2) throw std::invalid_argument("Optical consent requires a larger image");
+        const int x0 = (width - units * scale) / 2;
+        const int amount = std::array<int, 3>{6, 10, 16}[options[8]];
+        Bytes output(input.begin(), input.end());
+        for (int y0 : {height / 5, height * 4 / 5 - 7 * scale}) {
+            std::uint64_t sum = 0, count = 0;
+            for (int y = 0; y < 7 * scale; ++y)
+                for (int x = 0; x < units * scale; ++x) {
+                    const auto i = offset(x0 + x, y0 + y, width);
+                    if (input[i+3] != 255) throw std::invalid_argument("Optical notice requires opaque regions");
+                    sum += 54 * input[i] + 183 * input[i+1] + 19 * input[i+2];
+                    ++count;
+                }
+            const int delta = sum >= count * 128 * 256 ? -amount : amount;
+            for (int y = 0; y < 7 * scale; ++y)
+                for (int x = 0; x < units * scale; ++x) {
+                    const int col = x / scale;
+                    if (col % 6 == 5 || !(glyph(label[col / 6])[y / scale] & (1 << (4 - col % 6)))) continue;
+                    const auto i = offset(x0 + x, y0 + y, width);
+                    for (int c = 0; c < 3; ++c)
+                        output[i+c] = static_cast<std::uint8_t>(std::clamp(input[i+c] + delta, 0, 255));
+                }
+        }
+        return output;
+    }
     const auto r = region(width, height);
     if (operation == 8 || operation == 10) {
         Bytes crop;

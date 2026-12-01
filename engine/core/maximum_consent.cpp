@@ -36,6 +36,19 @@ Bytes maximumConsent(std::span<const std::uint8_t> base, std::span<const std::ui
         catch (const std::invalid_argument&) { return Bytes{}; }
     };
     const auto pack = [&](Bytes bytes, int layers, int visibility) {
+        // Preserve existing layers, then attempt the optical rights notice.
+        for (int level = 2; level >= 0; --level) {
+            dimensions[8] = static_cast<std::uint8_t>(level);
+            try {
+                auto optical = pixelConsent(12, bytes, dimensions);
+                if (layers & 1) optical = attachMarker(optical);
+                if (!optical.empty() && optical != bytes && withinQuality(optical)) {
+                    bytes = std::move(optical);
+                    layers |= 4;
+                    break;
+                }
+            } catch (const std::invalid_argument&) { break; }
+        }
         bytes.insert(bytes.begin(), {static_cast<std::uint8_t>(layers),
                                       static_cast<std::uint8_t>(visibility)});
         return bytes;

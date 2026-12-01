@@ -1,4 +1,4 @@
-# AZ Cloak v0.7.0
+# AZ Cloak v0.8.0
 
 AZ Cloak is an experimental offline image-cloaking prototype for Android and Windows. It applies bounded pretrained SqueezeNet-guided pixel changes and retains candidates that meet its visual-quality thresholds. AI protection effectiveness remains unverified.
 
@@ -37,3 +37,6 @@ Pixel Consent adds an English notice rendered into existing image pixels and a P
 ### Maximum Protection
 
 In **AZ AI Consent**, select the original photo and use **Maximum Protection**. It tries the existing cloak profiles from Maximum through Light until it finds a valid candidate, tries Pixel Consent from Maximum readability down, and uses the existing watermark where the image supports it. The preset prefers both raster consent layers where they fit the quality budget. It verifies and signs the final universal consent record. The result shows which layers were applied or omitted. Images already carrying an AZ consent record or detectable marker are rejected for reprocessing. AI-native recognition and compliance remain unverified.
+
+### Optical Consent Shield
+Maximum Protection attempts a faint, repeated pixel-rendered notice: **AI EDITING NOT AUTHORIZED**. It is composited before final watermark and signature verification, and omitted if size, opacity or quality gates prevent application. AI recognition and refusal remain unverified. Other consent modes are unchanged.

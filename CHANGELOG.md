@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Added experimental Optical Consent Shield to Maximum Protection on Android and Windows, with quality-gated fallback and layer reporting.
+
 ## 0.7.0
 
 - Added a one-tap Maximum Protection preset with quality-checked layer selection and a saved-file report.
