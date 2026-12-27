@@ -17,10 +17,10 @@ public class MainActivity extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override public void onCreate(Bundle b){super.onCreate(b);
  getWindow().setStatusBarColor(0xff101522); getWindow().setNavigationBarColor(0xff101522);
- root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff101522);
+ root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff101522);
  view=new GeckoView(this);root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
  LinearLayout bar=new LinearLayout(this);bar.setPadding(dp(8),dp(4),dp(8),dp(4));
- address=new EditText(this);address.setSingleLine(true);address.setTextColor(Color.WHITE);address.setHintTextColor(0xffaab6cc);address.setHint("Search or enter URL");address.setTextSize(15);address.setImeOptions(EditorInfo.IME_ACTION_GO);address.setInputType(17);
+ address=new EditText(this);address.setSingleLine(true);address.setTextColor(Color.WHITE);address.setHintTextColor(0xffaab6cc);address.setHint("Search or enter URL");address.setTextSize(15);address.setImeOptions(EditorInfo.IME_ACTION_GO);address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
  bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));button(bar,"Go",()->navigate(address.getText().toString()));root.addView(bar);
  LinearLayout dock=new LinearLayout(this);button(dock,"‹",()->{if(tab().back)tab().session.goBack();});button(dock,"›",()->{if(tab().forward)tab().session.goForward();});button(dock,"Home",()->navigate("https://duckduckgo.com/"));button(dock,"↻",()->tab().session.reload());count=button(dock,"Tabs",this::showTabs);button(dock,"+",()->addTab("https://duckduckgo.com/"));button(dock,"⚙",this::settings);root.addView(dock);setContentView(root);
  address.setOnEditorActionListener((v,id,event)->{if(id==EditorInfo.IME_ACTION_GO){navigate(address.getText().toString());return true;}return false;});
