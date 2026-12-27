@@ -1,13 +1,5 @@
-/build/
-/artifacts/
-**/.cxx/
-**/.gradle/
+.gradle/
 **/build/
-**/bin/
-**/obj/
-**/local.properties
-/core
-
-**/__pycache__/
-
-/apps/android/app/src/main/assets/ocr/eng.traineddata
+local.properties
+*.jks
+*.keystore
