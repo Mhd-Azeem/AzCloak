@@ -1,0 +1,86 @@
+name: AZ Browser Build and Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: az-browser-release
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37 build-tools;36.0.0'
+      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verify and stage APKs
+        run: |
+          mkdir -p release
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="app/build/outputs/apk/debug/app-$abi-debug.apk"
+            test -s "$apk"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+            unzip -Z1 "$apk" | grep -F "lib/$abi/libxul.so"
+            cp "$apk" "release/AZ-Browser-$abi.apk"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: release/*.apk
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish windows/AZBrowser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/windows
+      - shell: pwsh
+        run: |
+          if (!(Test-Path artifacts/windows/AZBrowser.exe)) { throw "Missing executable" }
+          New-Item -ItemType Directory -Force release
+          Copy-Item artifacts/windows/AZBrowser.exe release/AZ-Browser-Windows-x64.exe
+          Compress-Archive -Path artifacts/windows/* -DestinationPath release/AZ-Browser-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: release/*
+          if-no-files-found: error
+  publish:
+    needs: [android, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish verified build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then exit 0; fi
+          for f in AZ-Browser-arm64-v8a.apk AZ-Browser-armeabi-v7a.apk AZ-Browser-x86_64.apk AZ-Browser-Windows-x64.exe AZ-Browser-Windows-x64.zip; do test -s "release/$f"; done
+          (cd release && sha256sum *.apk *.exe *.zip > SHA256SUMS.txt)
+          tag="browser-v0.1.0-build-${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Early browser preview. Android APKs are debug-signed with CI-generated keys; updates may require uninstalling the previous build. Windows EXE is unsigned and requires the free WebView2 runtime; use the ZIP if additional files are needed. Build, lint and APK signature checks completed; physical device testing and full feature parity remain pending." release/*
+          fi
