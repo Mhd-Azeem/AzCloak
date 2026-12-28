@@ -113,3 +113,49 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Early browser preview. Android APKs are debug-signed with CI-generated keys; updates may require uninstalling the previous build. Windows EXE is unsigned and requires the free WebView2 runtime; use the ZIP if additional files are needed. Build, lint, APK signature, ZIP integrity and x86-64 emulator installation checks completed; ARM physical device testing and full feature parity remain pending." release/*
           fi
+  diagnose-arm64:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Download published ARM64 APK and inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="browser-v0.1.0-build-${GITHUB_RUN_NUMBER}"
+          gh release download "$tag" --pattern AZ-Browser-arm64-v8a.apk --pattern SHA256SUMS.txt
+          grep '  AZ-Browser-arm64-v8a.apk$' SHA256SUMS.txt | sha256sum -c -
+          apk=AZ-Browser-arm64-v8a.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          unzip -tq "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml
+          "$tools/zipalign" -c -P 16 -v 4 "$apk"
+          unzip -q "$apk" 'lib/*' -d extracted
+          python3 - <<'PY'
+          import pathlib, struct
+          for p in pathlib.Path('extracted/lib').rglob('*.so'):
+              with p.open('rb') as f:
+                  h=f.read(64)
+                  if h[:4]!=b'\x7fELF' or h[4]!=2 or h[5]!=1:
+                      raise SystemExit(f'Unexpected ELF format: {p}')
+                  machine=struct.unpack_from('<H',h,18)[0]
+                  if machine!=183:
+                      raise SystemExit(f'Non ARM64 ELF: {p}')
+                  off=struct.unpack_from('<Q',h,32)[0]
+                  size,count=struct.unpack_from('<HH',h,54)
+                  f.seek(off)
+                  align=[]
+                  for _ in range(count):
+                      ph=f.read(size)
+                      if struct.unpack_from('<I',ph)[0]==1:
+                          align.append(struct.unpack_from('<Q',ph,48)[0])
+                  print(p, 'LOAD alignment:', align, '16KB compatible:', all(a>=16384 for a in align))
+          PY
