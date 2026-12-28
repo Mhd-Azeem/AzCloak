@@ -40,9 +40,29 @@ jobs:
             apk="app/build/outputs/apk/debug/app-$abi-debug.apk"
             test -s "$apk"
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+            unzip -tq "$apk"
+            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$apk"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk"
             unzip -Z1 "$apk" | grep -F "lib/$abi/libxul.so"
             cp "$apk" "release/AZ-Browser-$abi.apk"
           done
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Fresh install and launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install release/AZ-Browser-x86_64.apk
+            adb shell am start -W -n com.az.browser/.MainActivity
+            sleep 5
+            adb shell pidof com.az.browser
       - uses: actions/upload-artifact@v4
         with:
           name: android-apks
@@ -91,5 +111,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/* --clobber
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Early browser preview. Android APKs are debug-signed with CI-generated keys; updates may require uninstalling the previous build. Windows EXE is unsigned and requires the free WebView2 runtime; use the ZIP if additional files are needed. Build, lint and APK signature checks completed; physical device testing and full feature parity remain pending." release/*
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Early browser preview. Android APKs are debug-signed with CI-generated keys; updates may require uninstalling the previous build. Windows EXE is unsigned and requires the free WebView2 runtime; use the ZIP if additional files are needed. Build, lint, APK signature, ZIP integrity and x86-64 emulator installation checks completed; ARM physical device testing and full feature parity remain pending." release/*
           fi
