@@ -1,11 +1,20 @@
 plugins { id 'com.android.application' }
+// Public release codes follow this workflow's increasing run number.
+def versionCodeText = System.getenv('AZ_BROWSER_VERSION_CODE') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1'
+def buildVersionCode = versionCodeText.toInteger()
+if (buildVersionCode < 1 || buildVersionCode > 2100000000) {
+ throw new GradleException("Invalid Android version code")
+}
 android {
  namespace 'com.az.browser'
  compileSdk {
    version = release(37) { minorApiLevel = 2 }
  }
- defaultConfig { applicationId 'com.az.browser'; minSdk 26; targetSdk 35; versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger(); versionName '0.1.0' }
- packaging { jniLibs { useLegacyPackaging = true } }
+ defaultConfig { applicationId 'com.az.browser'; minSdk 26; targetSdk 35; versionCode = buildVersionCode; versionName '0.1.0' }
+ // AGP >= 8.5.1 page-aligns stored native libraries. Loading from the APK
+ // avoids the extra extracted copy (and its storage requirement during install).
+ packaging { jniLibs { useLegacyPackaging = false } }
+ buildTypes { release { debuggable false; minifyEnabled false } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  splits { abi { enable true; reset(); include 'arm64-v8a', 'armeabi-v7a', 'x86_64'; universalApk false } }
 }
