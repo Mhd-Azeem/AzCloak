@@ -1,16 +1,18 @@
 name: AZ Browser Build and Release
 on:
   push:
-    branches: [main]
+    branches: [main, 'jarvis/azbrowser-*']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: az-browser-release
+  group: az-browser-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   android:
     runs-on: ubuntu-latest
+    outputs:
+      signing_kind: ${{ steps.sign.outputs.signing_kind }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,41 +34,34 @@ jobs:
             ln -s android-37.2 "$ANDROID_HOME/platforms/android-37"
           fi
           gradle --version
-      - run: gradle --no-daemon --stacktrace :app:assembleDebug :app:lintDebug
-      - name: Verify and stage APKs
-        run: |
-          mkdir -p release
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            apk="app/build/outputs/apk/debug/app-$abi-debug.apk"
-            test -s "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-            unzip -tq "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk"
-            unzip -Z1 "$apk" | grep -F "lib/$abi/libxul.so"
-            cp "$apk" "release/AZ-Browser-$abi.apk"
-          done
+      - name: Test native APK validation
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - run: gradle --no-daemon --stacktrace :app:assembleRelease :app:lintRelease
+      - name: Sign and verify installable release APKs
+        id: sign
+        env:
+          AZ_BROWSER_SIGNING_KEY_B64: ${{ github.ref == 'refs/heads/main' && secrets.AZ_BROWSER_SIGNING_KEY_B64 || '' }}
+          AZ_BROWSER_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.AZ_BROWSER_STORE_PASSWORD || '' }}
+          AZ_BROWSER_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.AZ_BROWSER_KEY_ALIAS || '' }}
+          AZ_BROWSER_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.AZ_BROWSER_KEY_PASSWORD || '' }}
+        run: bash scripts/sign_release_apks.sh
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Fresh install and launch smoke test
+      - name: Android 15 fresh install, launch and reinstall smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            adb install release/AZ-Browser-x86_64.apk
-            adb shell am start -W -n com.az.browser/.MainActivity
-            sleep 5
-            adb shell pidof com.az.browser
+          script: bash scripts/android_install_smoke.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apks
-          path: release/*.apk
+          name: android-${{ steps.sign.outputs.signing_kind }}-install-apks
+          path: release/*
           if-no-files-found: error
   windows:
     runs-on: windows-latest
@@ -89,7 +84,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: [android, windows]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.android.outputs.signing_kind == 'stable'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,13 +100,27 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then exit 0; fi
-          for f in AZ-Browser-arm64-v8a.apk AZ-Browser-armeabi-v7a.apk AZ-Browser-x86_64.apk AZ-Browser-Windows-x64.exe AZ-Browser-Windows-x64.zip; do test -s "release/$f"; done
+          for f in AZ-Browser-arm64-v8a.apk AZ-Browser-armeabi-v7a.apk AZ-Browser-x86_64.apk AZ-Browser-Windows-x64.exe AZ-Browser-Windows-x64.zip ANDROID-SIGNER-SHA256.txt APK-SHA256SUMS.txt; do test -s "release/$f"; done
+          test ! -f release/CI-INSTALL-CANDIDATE.txt
+          (cd release && sha256sum -c APK-SHA256SUMS.txt)
+          # Refuse to replace a public stable signer, or publish a lower build.
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name | test("^browser-v0\\.1\\.0-build-[0-9]+$")) | [.tag_name, ([.assets[].name] | index("ANDROID-SIGNER-SHA256.txt") != null)] | @tsv')
+          latest_build=$(printf '%s\n' "$releases" | cut -f1 | sed -n 's/^browser-v0\.1\.0-build-//p' | sort -n | tail -1)
+          if [[ -n "$latest_build" && "$latest_build" -gt "$GITHUB_RUN_NUMBER" ]]; then
+            echo "Refusing to publish older Android build"; exit 1
+          fi
+          previous=$(printf '%s\n' "$releases" | awk '$2=="true"{print $1}' | sort -V | tail -1)
+          if [[ -n "$previous" ]]; then
+            mkdir -p previous
+            gh release download "$previous" --pattern ANDROID-SIGNER-SHA256.txt --dir previous
+            cmp previous/ANDROID-SIGNER-SHA256.txt release/ANDROID-SIGNER-SHA256.txt || { echo "Persistent signing key mismatch"; exit 1; }
+          fi
           (cd release && sha256sum *.apk *.exe *.zip > SHA256SUMS.txt)
           tag="browser-v0.1.0-build-${GITHUB_RUN_NUMBER}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/* --clobber
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Early browser preview. Android APKs are debug-signed with CI-generated keys; updates may require uninstalling the previous build. Windows EXE is unsigned and requires the free WebView2 runtime; use the ZIP if additional files are needed. Build, lint, APK signature, ZIP integrity and x86-64 emulator installation checks completed; ARM physical device testing and full feature parity remain pending." release/*
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "AZ Browser 0.1.0 (preview build $GITHUB_RUN_NUMBER)" --notes "Android release APKs are non-debuggable and signed using the persistent AZ Browser key. Earlier debug-key previews cannot be upgraded in place using this different key. Choose ARM64 for ARM64 phones. Build, lint, native alignment, signature and Android 15 x86-64 emulator installation checks completed. Physical ARM device testing remains pending. Windows EXE is unsigned and requires the free WebView2 runtime." release/*
           fi
   diagnose-arm64:
     needs: publish
@@ -119,43 +128,18 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v4
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools build-tools;36.0.0'
-      - name: Download published ARM64 APK and inspect
+      - name: Download and verify published ARM64 APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="browser-v0.1.0-build-${GITHUB_RUN_NUMBER}"
-          gh release download "$tag" --pattern AZ-Browser-arm64-v8a.apk --pattern SHA256SUMS.txt
-          grep '  AZ-Browser-arm64-v8a.apk$' SHA256SUMS.txt | sha256sum -c -
-          apk=AZ-Browser-arm64-v8a.apk
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          unzip -tq "$apk"
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
-          "$tools/aapt" dump badging "$apk"
-          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml
-          "$tools/zipalign" -c -P 16 -v 4 "$apk"
-          unzip -q "$apk" 'lib/*' -d extracted
-          python3 - <<'PY'
-          import pathlib, struct
-          for p in pathlib.Path('extracted/lib').rglob('*.so'):
-              with p.open('rb') as f:
-                  h=f.read(64)
-                  if h[:4]!=b'\x7fELF' or h[4]!=2 or h[5]!=1:
-                      raise SystemExit(f'Unexpected ELF format: {p}')
-                  machine=struct.unpack_from('<H',h,18)[0]
-                  if machine!=183:
-                      raise SystemExit(f'Non ARM64 ELF: {p}')
-                  off=struct.unpack_from('<Q',h,32)[0]
-                  size,count=struct.unpack_from('<HH',h,54)
-                  f.seek(off)
-                  align=[]
-                  for _ in range(count):
-                      ph=f.read(size)
-                      if struct.unpack_from('<I',ph)[0]==1:
-                          align.append(struct.unpack_from('<Q',ph,48)[0])
-                  print(p, 'LOAD alignment:', align, '16KB compatible:', all(a>=16384 for a in align))
-          PY
+          gh release download "$tag" --pattern AZ-Browser-arm64-v8a.apk --pattern APK-SHA256SUMS.txt --pattern ANDROID-SIGNER-SHA256.txt
+          grep '  AZ-Browser-arm64-v8a.apk$' APK-SHA256SUMS.txt | sha256sum -c -
+          bash scripts/check_release_apk.sh AZ-Browser-arm64-v8a.apk arm64-v8a "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/az-browser-published"
+          sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/az-browser-published/signature.txt" | cmp - ANDROID-SIGNER-SHA256.txt
