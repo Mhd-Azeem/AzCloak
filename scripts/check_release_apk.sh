@@ -14,9 +14,13 @@ grep -Eq '^Verified using v2 scheme.*: true$' "$report/signature.txt"
 grep -Fq "package: name='com.az.browser' versionCode='$version'" "$report/badging.txt"
 grep -Fxq "sdkVersion:'26'" "$report/badging.txt"
 grep -Fxq "targetSdkVersion:'35'" "$report/badging.txt"
-grep -Fxq "native-code: '$abi'" "$report/badging.txt"
-! grep -E "^(application-debuggable|package: .*split=)" "$report/badging.txt"
-! grep -E 'android:(debuggable|testOnly).*=(\(type [^)]*\))?0x(ffffffff|1)([[:space:]]|$)' "$report/manifest.txt"
+grep -Eq "^native-code: '$abi'[[:space:]]*$" "$report/badging.txt"
+if grep -E "^(application-debuggable|package: .*split=)" "$report/badging.txt"; then
+  echo "Reject debuggable or incomplete split APK" >&2; exit 1
+fi
+if grep -E 'android:(debuggable|testOnly).*=(\(type [^)]*\))?0x(ffffffff|1)([[:space:]]|$)' "$report/manifest.txt"; then
+  echo "Reject debug or test-only manifest" >&2; exit 1
+fi
 
 # Native libs are stored directly in the APK; enforce 16 KB ZIP alignment
 # on the 64-bit ABIs and check ELF PT_LOAD alignment for each library.
